@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { mutate, readDb } from "@/lib/db";
+import { runSiteAudit } from "@/lib/sitecheck";
+
+export const dynamic = "force-dynamic";
+
+/** 只刷新官网诊断，不发起联网检索采集 */
+export async function POST() {
+  try {
+    const db = await readDb();
+    if (!db.brand.site) return NextResponse.json({ ok: false, error: "未配置官网域名" }, { status: 400 });
+    const audit = await runSiteAudit(db.brand.site);
+    await mutate((d) => {
+      d.siteAudit = audit;
+    });
+    return NextResponse.json({ ok: true, audit });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+  }
+}

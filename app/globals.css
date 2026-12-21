@@ -1,0 +1,438 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: #f6f8fb;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 尊重系统减弱动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d5dbe5;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c0c8d6;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  .card {
+    @apply bg-white border border-line rounded-xl shadow-card;
+  }
+  /* 可交互卡片：hover 时微弱上浮 + 阴影加深，用层次代替边框加粗 */
+  .card-hover {
+    @apply transition-all duration-200 ease-smooth hover:-translate-y-0.5 hover:shadow-card-hover hover:border-line-strong;
+  }
+  .card-pad {
+    @apply p-5;
+  }
+  .sec-title {
+    @apply text-[15px] font-semibold text-ink tracking-tight;
+  }
+  .sec-sub {
+    @apply text-[11px] text-sub leading-relaxed;
+  }
+  .kpi-num {
+    @apply text-[28px] font-semibold leading-none text-ink tracking-tight font-num;
+  }
+  .th {
+    @apply text-[11px] font-medium text-sub uppercase tracking-wide;
+  }
+  .td {
+    @apply text-[13px] text-ink;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 px-2 py-[3px] rounded-md text-[11px] font-medium leading-none whitespace-nowrap;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all duration-150 ease-smooth cursor-pointer;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-white shadow-sm hover:bg-brand-deep hover:shadow-md active:translate-y-px;
+  }
+  .btn-ghost {
+    @apply btn bg-white border border-line text-ink-soft hover:bg-canvas hover:border-line-strong hover:text-ink;
+  }
+  .tab {
+    @apply px-3 h-8 rounded-lg text-[13px] text-sub hover:text-ink hover:bg-canvas transition-colors cursor-pointer;
+  }
+  .tab-on {
+    @apply bg-brand-soft text-brand font-semibold;
+  }
+  .row-hover {
+    @apply hover:bg-muted transition-colors duration-150;
+  }
+  .inp {
+    @apply h-9 w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none transition-all duration-150 placeholder:text-[#A9B3C1] focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:bg-muted disabled:text-[#94A3B8];
+  }
+  .inp-area {
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none transition-all duration-150 placeholder:text-[#A9B3C1] focus:border-brand focus:ring-2 focus:ring-brand/15 leading-relaxed resize-y;
+  }
+  .inp-lbl {
+    @apply block text-[11px] font-medium text-sub mb-1.5;
+  }
+  /* 分区小标题：给卡片内的小节一个统一的视觉锚点 */
+  .eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-wider text-sub/80;
+  }
+}
+
+@keyframes factFlash {
+  0%,
+  55% {
+    box-shadow: 0 0 0 3px rgba(31, 79, 216, 0.32);
+    background-color: #eef3ff;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(31, 79, 216, 0);
+    background-color: transparent;
+  }
+}
+.fact-flash {
+  animation: factFlash 1.9s ease;
+  border-radius: 10px;
+}
+
+/* ───────── 响应式布局：≥1280 保持原设计；1024–1279 侧栏收成图标栏；<1024 抽屉侧栏 + 网格单列 ───────── */
+.app-sidebar {
+  width: 218px;
+  transition: transform 0.2s ease;
+}
+.app-content {
+  margin-left: 218px;
+}
+.app-main {
+  padding: 24px;
+}
+.app-drawer-mask {
+  display: none;
+}
+.app-menu-btn {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .app-sidebar {
+    width: 64px;
+  }
+  .app-content {
+    margin-left: 64px;
+  }
+  .app-sidebar-brand {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+    gap: 0;
+  }
+  .app-sidebar-text,
+  .app-nav-label,
+  .app-sidebar-status {
+    display: none !important;
+  }
+  .app-nav-link {
+    justify-content: center;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .app-sidebar-nav {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .app-sidebar-foot {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* 页面主 12 列网格在 1280 以下统一改为单列堆叠，忽略子项 col-span */
+  .resp-12 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .resp-12 > * {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
+  }
+  .resp-kpi5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .resp-kpi4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* 表格保持最小可读宽度，在卡片内横向滚动，不把列压成竖排 */
+  .overflow-x-auto > table {
+    min-width: 880px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .app-sidebar {
+    width: 218px;
+    transform: translateX(-100%);
+    z-index: 60;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.14);
+  }
+  .app-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .app-sidebar-brand {
+    justify-content: flex-start;
+    padding-left: 16px;
+    padding-right: 16px;
+    gap: 10px;
+  }
+  .app-sidebar-text {
+    display: block !important;
+  }
+  .app-nav-label {
+    display: inline !important;
+  }
+  .app-sidebar-status {
+    display: block !important;
+  }
+  .app-nav-link {
+    justify-content: flex-start;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  .app-sidebar-nav {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .app-sidebar-foot {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .app-content {
+    margin-left: 0;
+  }
+  .app-drawer-mask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.38);
+  }
+  .app-menu-btn {
+    display: inline-flex;
+  }
+  .app-topbar {
+    padding-left: 16px;
+    padding-right: 16px;
+    gap: 10px;
+  }
+  .app-run-label {
+    display: none !important;
+  }
+  .app-main {
+    padding: 16px;
+  }
+  .resp-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-topbar {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .app-main {
+    padding: 12px;
+  }
+  .resp-kpi5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .app-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    row-gap: 6px;
+  }
+  .app-topbar-right {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .app-status-chip {
+    display: none !important;
+  }
+  .app-export-label {
+    display: none !important;
+  }
+  .app-brand-name {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-main {
+    padding: 12px;
+  }
+  .resp-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* 表单两列 / 多列行在手机宽度改为单列 */
+  .resp-stack-sm {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .resp-stack-sm > * {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
+  }
+  .overflow-x-auto > table {
+    min-width: 720px;
+  }
+}
+
+/* ───────── 打印 / 导出报告：隐藏导航与操作按钮，内容按纸张宽度自适应，避免图表与表格溢出 ───────── */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+  }
+
+  .app-sidebar,
+  .app-topbar {
+    display: none !important;
+  }
+
+  .app-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .app-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* 隐藏操作按钮（发起诊断 / 导出 / 添加等），保留正文 */
+  .btn,
+  .btn-primary,
+  .btn-ghost {
+    display: none !important;
+  }
+
+  /* 卡片避免从中间被分页截断，去掉投影 */
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* ECharts 内部节点是固定像素尺寸：打印时强制跟随容器宽度缩放，防止画布超出卡片与纸张 */
+  .echart {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+  .echart > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .echart canvas {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* 表格/滚动容器不再横向滚动，按纸宽收缩 */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+  table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  tr,
+  img,
+  svg,
+  canvas {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  img,
+  svg {
+    max-width: 100% !important;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}
+
+/* 卡片内滚动条：细滑块，超出内容在卡片内滑动查看 */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media print {
+  .paired-row {
+    height: auto !important;
+  }
+  .paired-row .scroll-thin {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .comp-cards-scroll {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}
