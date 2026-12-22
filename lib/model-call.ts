@@ -3,6 +3,8 @@ import { askArk, type ArkResult } from "./providers/ark";
 import { askOpenAI } from "./providers/openai";
 import { askQwen } from "./providers/qwen";
 import { askDeepSeek, askHunyuan, askKimi, askQianfan, askZhipu } from "./providers/official";
+import { askResponsesWeb } from "./providers/responses-web";
+import { askGemini } from "./providers/gemini";
 import type { EngineConfig } from "./types";
 
 export interface EngineCallOptions {
@@ -69,6 +71,19 @@ export async function callEngineModel(
       return askKimi({ ...shared, maxTokens: def?.maxTokens });
     case "hunyuan_enhance":
       return askHunyuan({ ...shared, maxTokens: def?.maxTokens });
+    case "responses_web_search":
+      return askResponsesWeb({
+        ...shared,
+        providerLabel: def?.name ?? engine.name ?? "模型平台",
+        omitTemperature: def?.omitTemperature,
+        maxTokens: def?.maxTokens,
+      });
+    case "gemini_search":
+      return askGemini({
+        ...shared,
+        omitTemperature: def?.omitTemperature,
+        maxTokens: def?.maxTokens,
+      });
     default:
       return askOpenAI({
         apiKey: key,

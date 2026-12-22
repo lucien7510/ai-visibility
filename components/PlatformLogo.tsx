@@ -14,6 +14,9 @@ const LOGO_SRC: Record<string, string> = {
   minimax: "/platforms/minimax.png",
   baichuan: "/platforms/baichuan.ico",
   yi: "/platforms/yi.png",
+  gpt: "/platforms/gpt.svg",
+  gemini: "/platforms/gemini.svg",
+  grok: "/platforms/grok.svg",
 };
 
 export interface PlatformLogoItem {

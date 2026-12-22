@@ -9,6 +9,8 @@ import type { DB, EngineConfig } from "./types";
  * - zhipu_tool：智谱 GLM Chat Completions web_search 工具（自研 + 搜狗/夸克聚合）
  * - kimi_builtin：Kimi builtin_function $web_search（服务端检索，arguments 原样回传）
  * - hunyuan_enhance：腾讯混元 OpenAI 兼容 enable_enhancement 搜索增强
+ * - responses_web_search：OpenAI Responses API / xAI Responses API + web_search 工具（GPT / Grok）
+ * - gemini_search：Google Gemini generateContent + google_search grounding（Google 搜索）
  * - none：无内置联网（仅模型自身知识）
  */
 export type SearchMode =
@@ -19,6 +21,8 @@ export type SearchMode =
   | "zhipu_tool"
   | "kimi_builtin"
   | "hunyuan_enhance"
+  | "responses_web_search"
+  | "gemini_search"
   | "none";
 
 export interface PlatformDef {
@@ -178,6 +182,42 @@ export const PLATFORMS: PlatformDef[] = [
     envKey: "YI_API_KEY",
     searchMode: "none",
     protocol: "OpenAI 兼容（零一万物）",
+  },
+  {
+    id: "gpt",
+    name: "ChatGPT（OpenAI）",
+    short: "ChatGPT",
+    provider: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-6.3-astra",
+    envKey: "OPENAI_API_KEY",
+    searchMode: "responses_web_search",
+    protocol: "Responses API + web_search",
+    omitTemperature: true,
+  },
+  {
+    id: "gemini",
+    name: "Gemini（Google）",
+    short: "Gemini",
+    provider: "openai",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    defaultModel: "gemini-4-hydrogen",
+    envKey: "GEMINI_API_KEY",
+    searchMode: "gemini_search",
+    protocol: "generateContent + google_search grounding",
+    omitTemperature: true,
+  },
+  {
+    id: "grok",
+    name: "Grok（xAI）",
+    short: "Grok",
+    provider: "openai",
+    baseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-4.7",
+    envKey: "XAI_API_KEY",
+    searchMode: "responses_web_search",
+    protocol: "Responses API + web_search（Live Search）",
+    omitTemperature: true,
   },
 ];
 
@@ -400,6 +440,9 @@ const VENDOR_PATTERNS: { vendor: string; re: RegExp }[] = [
   { vendor: "minimax", re: /minimax|abab|hailuo|海螺/i },
   { vendor: "baichuan", re: /baichuan/i },
   { vendor: "yi", re: /(^|[^a-z])yi[-_ ]?(lightning|large|medium|mini|vision)|lingyi|零一万物/i },
+  { vendor: "gpt", re: /(^|[^a-z])(gpt|chatgpt|openai)/i },
+  { vendor: "gemini", re: /gemini|gemma/i },
+  { vendor: "grok", re: /grok|xai/i },
 ];
 
 /** 各模型平台的规范展示名 */
@@ -416,10 +459,29 @@ export const VENDOR_NAMES: Record<string, string> = {
   minimax: "MiniMax",
   baichuan: "百川智能",
   yi: "零一万物",
+  gpt: "ChatGPT",
+  gemini: "Gemini",
+  grok: "Grok",
 };
 
 /** 规范排序：按平台目录顺序，未知 vendor 排最后 */
-const VENDOR_ORDER = ["doubao", "deepseek", "kimi", "hunyuan", "qwen", "wenxin", "zhipu", "spark", "stepfun", "minimax", "baichuan", "yi"];
+const VENDOR_ORDER = [
+  "doubao",
+  "deepseek",
+  "kimi",
+  "hunyuan",
+  "qwen",
+  "wenxin",
+  "zhipu",
+  "spark",
+  "stepfun",
+  "minimax",
+  "baichuan",
+  "yi",
+  "gpt",
+  "gemini",
+  "grok",
+];
 
 /** 识别一个引擎属于哪个模型平台（返回 vendor key；无法识别时返回 custom:<id>） */
 export function vendorOf(e: EngineConfig): string {

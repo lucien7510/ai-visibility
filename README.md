@@ -1,6 +1,6 @@
 # AI 可见度监测（GEO Monitor）· 单机版
 
-面向 GEO（生成式引擎优化）场景的本地工具：维护品牌知识库与问题集基线，监测品牌 / 产品在豆包、DeepSeek、Kimi、通义千问、文心、智谱等主流 AI 平台回答中的被提及与推荐情况，并基于知识库生成宣传文章。
+面向 GEO（生成式引擎优化）场景的本地工具：维护品牌知识库与问题集基线，监测品牌 / 产品在豆包、DeepSeek、Kimi、通义千问、文心、智谱、ChatGPT、Gemini、Grok 等主流 AI 平台回答中的被提及与推荐情况，并基于知识库生成宣传文章。
 
 - **单机运行**：一个 Next.js 服务 + 本地文件存储（`.data/`），不需要数据库、Redis 或任何外部服务（模型 API 除外）。
 - **无登录、单工作区**：面向个人 / 单团队本地使用，**请勿直接暴露到公网**。
@@ -43,9 +43,10 @@ npm run up
 1. **界面配置**：启动后进入「系统设置」逐个填写（保存在 `.data/db.json`）。
 2. **环境变量**：复制 `.env.example` 为 `.env` 填写，或直接导出环境变量。
 
-支持的环境变量：`ARK_API_KEY`（豆包/火山方舟）、`DEEPSEEK_API_KEY`、`MOONSHOT_API_KEY`（Kimi）、`HUNYUAN_API_KEY`（腾讯元宝）、`DASHSCOPE_API_KEY`（通义千问）、`QIANFAN_API_KEY`（文心/千帆）、`ZHIPU_API_KEY`、`SPARK_API_KEY`（讯飞星火）、`STEPFUN_API_KEY`、`MINIMAX_API_KEY`、`BAICHUAN_API_KEY`、`YI_API_KEY`。
+支持的环境变量：`ARK_API_KEY`（豆包/火山方舟）、`DEEPSEEK_API_KEY`、`MOONSHOT_API_KEY`（Kimi）、`HUNYUAN_API_KEY`（腾讯元宝）、`DASHSCOPE_API_KEY`（通义千问）、`QIANFAN_API_KEY`（文心/千帆）、`ZHIPU_API_KEY`、`SPARK_API_KEY`（讯飞星火）、`STEPFUN_API_KEY`、`MINIMAX_API_KEY`、`BAICHUAN_API_KEY`、`YI_API_KEY`、`OPENAI_API_KEY`（ChatGPT）、`GEMINI_API_KEY`（Gemini）、`XAI_API_KEY`（Grok）。
 
 > 环境变量优先于界面里填的值；Key 请勿提交到版本库。
+> 各平台的模型名 / 接入点 ID 可在「系统设置」里逐行修改（例如 OpenAI 侧代理或新模型发布后直接改模型名即可，无需改代码）。
 
 ## 数据与备份
 

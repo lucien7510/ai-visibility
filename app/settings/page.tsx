@@ -314,7 +314,7 @@ export default function SettingsPage() {
               </table>
             </div>
             <div className="px-4 py-3 border-t border-line text-[10px] text-sub leading-relaxed">
-              模型名可填写各平台当前可用的模型 / 接入点 ID。本区已适配官方内置联网的有：DeepSeek（deepseek_web_search·自研搜索）、智谱清言（web_search 工具）、Kimi（$web_search）、腾讯元宝/混元（搜索增强）；讯飞星火、阶跃星辰、MiniMax、百川、零一万物暂未适配，仅基于模型自身知识回答，引用信源可能为空。豆包（方舟 web_search·豆包搜索）、通义千问（百炼 enable_search·夸克搜索）、文心一言（千帆 web_search·百度搜索）已迁至上方「多模型平台」，点击对应平台卡片即可配置 Key 与多个模型。每行末尾「保存」只提交该平台的模型名与 API Key。
+              模型名可填写各平台当前可用的模型 / 接入点 ID。本区已适配官方内置联网的有：ChatGPT（OpenAI Responses API + web_search）、Gemini（generateContent + google_search 接地）、Grok（xAI Responses API + web_search）、DeepSeek（deepseek_web_search·自研搜索）、智谱清言（web_search 工具）、Kimi（$web_search）、腾讯元宝/混元（搜索增强）；讯飞星火、阶跃星辰、MiniMax、百川、零一万物暂未适配，仅基于模型自身知识回答，引用信源可能为空。豆包（方舟 web_search·豆包搜索）、通义千问（百炼 enable_search·夸克搜索）、文心一言（千帆 web_search·百度搜索）已迁至上方「多模型平台」，点击对应平台卡片即可配置 Key 与多个模型。每行末尾「保存」只提交该平台的模型名与 API Key。
               启用规则：未配置 API Key 时自动关闭启用且不可打开；填写 Key 并保存后自动打开启用；已配置的平台可随时手动关闭，清除 Key 后也会自动关闭。
               「启用」开关即时生效且同平台互斥：同一模型平台只允许打开一条通道（打开这条会自动关闭同平台的另一条）；停用后（即使已配 Key）该平台不参与诊断，可见度分析、竞品统计、趋势与信源等分析结果中也不再显示和统计它的数据（历史采集记录保留，重新启用即恢复）。
             </div>
