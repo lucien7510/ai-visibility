@@ -1,6 +1,6 @@
 /** 知识库上传限制（前后端共用，勿引入 node 模块） */
 
-export type UploadKind = "image" | "brochure";
+export type UploadKind = "image" | "brochure" | "video";
 
 export const UPLOAD_LIMITS: Record<
   UploadKind,
@@ -17,6 +17,12 @@ export const UPLOAD_LIMITS: Record<
     maxLabel: "20 MB",
     accept: [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".zip"],
     label: "产品彩页 / 资料",
+  },
+  video: {
+    maxBytes: 200 * 1024 * 1024,
+    maxLabel: "200 MB",
+    accept: [".mp4", ".webm", ".mov", ".ogg"],
+    label: "视频",
   },
 };
 

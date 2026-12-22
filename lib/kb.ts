@@ -1,9 +1,11 @@
 import type {
   Brand,
+  BrandAsset,
   ContactItem,
   CustomerCase,
   DB,
   HonorItem,
+  MediaKind,
   PatentItem,
   Product,
   ProductAsset,
@@ -343,6 +345,37 @@ function normalizeLogo(v: unknown): string {
   return "";
 }
 
+/** 品牌媒体资产归一化：过滤非法项，规范 kind / category / url */
+export function normalizeBrandAssets(list: unknown): BrandAsset[] {
+  if (!Array.isArray(list)) return [];
+  const out: BrandAsset[] = [];
+  const seen = new Set<string>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Partial<BrandAsset>;
+    const name = String(r.name ?? "").trim();
+    const url = String(r.url ?? "").trim();
+    if (!name || !url) continue;
+    // 仅接受站内 /api/files/ 与 http(s) 外链，避免注入任意协议
+    if (!url.startsWith("/api/files/") && !/^https?:\/\//i.test(url)) continue;
+    const kind: MediaKind = r.kind === "video" || r.kind === "brochure" ? r.kind : "image";
+    const id = String(r.id ?? "").trim() || `as_${Math.random().toString(36).slice(2, 10)}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name: name.slice(0, 300),
+      url: url.slice(0, 1000),
+      size: Number.isFinite(r.size) && (r.size ?? 0) >= 0 ? Number(r.size) : 0,
+      mime: r.mime ? String(r.mime).slice(0, 120) : undefined,
+      kind,
+      category: String(r.category ?? "").trim().slice(0, 80),
+      uploadedAt: String(r.uploadedAt ?? "").trim() || new Date().toISOString(),
+    });
+  }
+  return out;
+}
+
 export function normalizeBrand(
   input: Partial<Brand> & {
     aliases?: string[] | string;
@@ -355,6 +388,7 @@ export function normalizeBrand(
 ): Brand {
   const b: Brand = {
     logo: normalizeLogo(input.logo),
+    assets: normalizeBrandAssets(input.assets),
     name: str(input.name),
     shortName: str(input.shortName),
     enName: str(input.enName),

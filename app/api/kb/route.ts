@@ -29,9 +29,14 @@ export async function POST(req: Request) {
         db.products = db.products.filter((x) => x.id !== body.removeProductId);
       }
       if (body.brand && typeof body.brand === "object") {
+        // 仅提交 assets 时（品牌宣传资料上传/改分类/删除），跳过品牌必填校验，
+        // 允许在品牌基础信息尚未填完时先管理媒体资料。
+        const onlyAssets = Object.keys(body.brand).length === 1 && "assets" in body.brand;
         const next = normalizeBrand({ ...db.brand, ...body.brand });
-        const errs = brandErrors(next);
-        if (errs.length) throw new Error(errs.join("；"));
+        if (!onlyAssets) {
+          const errs = brandErrors(next);
+          if (errs.length) throw new Error(errs.join("；"));
+        }
         db.brand = next;
       }
       if (Array.isArray(body.contacts)) {

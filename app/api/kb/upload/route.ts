@@ -15,7 +15,8 @@ export async function POST(req: Request) {
     const form = await req.formData();
     const file = form.get("file");
     const kindRaw = String(form.get("kind") ?? "image");
-    const kind: UploadKind = kindRaw === "brochure" ? "brochure" : "image";
+    const kind: UploadKind = kindRaw === "brochure" || kindRaw === "video" ? kindRaw : "image";
+    const category = String(form.get("category") ?? "").trim().slice(0, 80);
     const lim = UPLOAD_LIMITS[kind];
 
     if (!file || typeof file === "string") {
@@ -59,6 +60,8 @@ export async function POST(req: Request) {
         url: `/api/files/${stored}`,
         size: f.size,
         mime: f.type || undefined,
+        kind,
+        category,
         uploadedAt: new Date().toISOString(),
       },
     });

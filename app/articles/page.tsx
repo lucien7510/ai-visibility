@@ -1,0 +1,599 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { useData } from "@/components/DataProvider";
+import { Card, Chip, PageHeader, SectionCard } from "@/components/ui";
+import PlatformLogo from "@/components/PlatformLogo";
+
+const DEFAULT_PROMPT = "请严格根据品牌知识库生成，禁止幻觉。生成文字中的配图只能从知识库中获取，或使用知识库图片按要求生成。";
+/** 本地记住上次选择的模型，下次打开默认沿用 */
+const ENGINE_STORAGE_KEY = "geo.article.engineId";
+
+/**
+ * 把文章里的配图标记转成真正可显示的图片：
+ * 1) ![说明](文件名) —— 文件名换成知识库里记录的可访问 URL
+ * 2) 「配图建议：文件名」文本行 —— 转成 Markdown 图片
+ * 找不到对应文件的标记保持原样，避免出现破图。
+ */
+function enrichArticleImages(text: string, imageUrl: Map<string, string>): string {
+  if (!text || !imageUrl.size) return text;
+
+  const lookup = (raw: string): string | undefined => {
+    const cleaned = raw.trim().replace(/^["'`]|["'`]$/g, "");
+    const direct = imageUrl.get(cleaned);
+    if (direct) return direct;
+    const base = cleaned.split("/").pop() || cleaned;
+    if (imageUrl.has(base)) return imageUrl.get(base);
+    const noExt = base.replace(/\.[a-zA-Z0-9]+$/, "");
+    for (const [name, url] of imageUrl) {
+      if (name.replace(/\.[a-zA-Z0-9]+$/, "") === noExt) return url;
+    }
+    return undefined;
+  };
+
+  let out = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (full, alt: string, src: string) => {
+    const url = lookup(src);
+    return url ? `![${alt}](${url})` : full;
+  });
+
+  out = out
+    .split("\n")
+    .map((line) => {
+      const m = line.match(/^\s*(?:\*\*)?配图建议(?:\*\*)?[：:]\s*(.+)$/);
+      if (!m) return line;
+      const desc = m[1].trim();
+      const parts = [desc, ...desc.split(/[：:，,；;|]/).map((s) => s.trim())];
+      for (const part of parts) {
+        const url = lookup(part);
+        if (url) return `![${desc}](${url})`;
+      }
+      return line;
+    })
+    .join("\n");
+
+  return out;
+}
+
+const markdownComponents: Components = {
+  img: ({ alt, src }) => (
+    <figure className="my-5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={typeof src === "string" ? src : ""} alt={alt || "配图"} className="max-w-full rounded-lg border border-line mx-auto block" />
+      {alt ? <figcaption className="mt-2 text-center text-[12px] text-sub">{alt}</figcaption> : null}
+    </figure>
+  ),
+};
+
+type ImgRef = { name: string; note: string; from: string };
+
+export default function ArticlesPage() {
+  const { state } = useData();
+  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_PROMPT);
+  /** 系统提示词默认只读展示，点「修改」进入编辑态，点「保存」才生效 */
+  const [editingPrompt, setEditingPrompt] = useState(false);
+  const [promptDraft, setPromptDraft] = useState(DEFAULT_PROMPT);
+  const [productIds, setProductIds] = useState<string[]>([]);
+  const [questionIds, setQuestionIds] = useState<string[]>([]);
+  const [engineId, setEngineId] = useState<string>("");
+  const [topic, setTopic] = useState("");
+  const [imgRefs, setImgRefs] = useState<ImgRef[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; engine?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const paperRef = useRef<HTMLDivElement>(null);
+
+  const products = state?.products ?? [];
+  const questions = state?.questions ?? [];
+  const platforms = useMemo(
+    () => (state?.platforms ?? []).filter((p) => p.configured && p.enabled),
+    [state]
+  );
+
+  // 知识库中所有图片的「文件名 → 可访问 URL」，用于把文章里的配图标记渲染成真图
+  // 来源：产品图片 + 品牌宣传资料里的图片
+  const brandImages = useMemo(
+    () => state?.brand?.assets?.filter((a) => a.kind === "image") ?? [],
+    [state]
+  );
+  const imageUrlByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of products) {
+      for (const img of p.images ?? []) {
+        if (img?.name && img?.url) map.set(img.name, img.url);
+      }
+    }
+    for (const img of brandImages) {
+      if (img?.name && img?.url) map.set(img.name, img.url);
+    }
+    return map;
+  }, [products, brandImages]);
+
+  // 可引用的配图列表（去重）：选中产品自带的图片 + 品牌宣传资料图片（无需选产品，始终可选）
+  const availableImages = useMemo(() => {
+    const map = new Map<string, ImgRef>();
+    for (const p of products.filter((x) => productIds.includes(x.id))) {
+      for (const img of p.images ?? []) {
+        if (!map.has(img.name)) map.set(img.name, { name: img.name, note: "", from: p.name });
+      }
+    }
+    for (const img of brandImages) {
+      if (!map.has(img.name)) map.set(img.name, { name: img.name, note: "", from: "品牌资料" });
+    }
+    return Array.from(map.values());
+  }, [products, productIds, brandImages]);
+
+  // 产品变化时，清掉不再可选的配图引用
+  useEffect(() => {
+    const names = new Set(availableImages.map((i) => i.name));
+    setImgRefs((prev) => prev.filter((i) => names.has(i.name)));
+  }, [availableImages]);
+
+  // 默认沿用上次选择的模型；没有记录或记录已失效时回退到第一个可用引擎
+  useEffect(() => {
+    if (!platforms.length) return;
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(ENGINE_STORAGE_KEY);
+    } catch {
+      saved = null;
+    }
+    const next =
+      (saved && platforms.some((p) => p.id === saved) ? saved : null) ??
+      (engineId && platforms.some((p) => p.id === engineId) ? engineId : null) ??
+      platforms[0].id;
+    if (next !== engineId) setEngineId(next);
+  }, [platforms, engineId]);
+
+  const chooseEngine = (id: string) => {
+    setEngineId(id);
+    try {
+      window.localStorage.setItem(ENGINE_STORAGE_KEY, id);
+    } catch {
+      /* 存不了就只在本次会话生效 */
+    }
+  };
+
+  // 系统提示词修改弹窗：Esc 关闭
+  useEffect(() => {
+    if (!editingPrompt) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setEditingPrompt(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editingPrompt]);
+
+  const toggle = (id: string, list: string[], set: (v: string[]) => void) => {
+    set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  };
+
+  const toggleImage = (img: ImgRef) => {
+    setImgRefs((prev) =>
+      prev.some((i) => i.name === img.name) ? prev.filter((i) => i.name !== img.name) : [...prev, img]
+    );
+  };
+
+  const generate = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    setCopied(false);
+    try {
+      const res = await fetch("/api/articles/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemPrompt,
+          productIds,
+          questionIds,
+          engineId: engineId || undefined,
+          topic: topic.trim() || undefined,
+          images: imgRefs.map((i) => ({ name: i.name, note: i.note.trim() || undefined })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setError(data?.error ?? "生成失败");
+        return;
+      }
+      setResult({ text: data.text, engine: data.engine?.name });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("复制失败，请手动选中文本复制");
+    }
+  };
+
+  const articleTitle = useMemo(
+    () => result?.text.split("\n").find((l) => /^#+\s*\S/.test(l))?.replace(/^#+\s*/, "").trim().slice(0, 40) || "文章",
+    [result]
+  );
+
+  const downloadMd = () => {
+    if (!result) return;
+    const blob = new Blob([result.text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${articleTitle}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPdf = async () => {
+    if (!result || !paperRef.current || exportingPdf) return;
+    setExportingPdf(true);
+    setError(null);
+    try {
+      // 仅在点击时加载，避免 SSR 与首屏体积问题
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
+      // 等待文章内所有配图加载完成，否则 PDF 里会出现空白
+      const images = Array.from(paperRef.current.querySelectorAll("img"));
+      await Promise.all(
+        images.map(
+          (img) =>
+            img.complete && img.naturalWidth > 0
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                  setTimeout(resolve, 8000); // 超时兜底，避免卡死
+                })
+        )
+      );
+      const canvas = await html2canvas(paperRef.current, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+      });
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margin = 10;
+      const usableW = pageW - margin * 2;
+      const imgH = (canvas.height * usableW) / canvas.width;
+      const imgData = canvas.toDataURL("image/png");
+
+      // 按 A4 可用高度分页，逐页裁切同一张长图
+      let offset = 0;
+      let page = 0;
+      while (offset < imgH) {
+        if (page > 0) pdf.addPage();
+        pdf.addImage(imgData, "PNG", margin, margin - offset, usableW, imgH);
+        offset += pageH - margin * 2;
+        page += 1;
+      }
+      pdf.save(`${articleTitle}.pdf`);
+    } catch (e) {
+      setError(e instanceof Error ? `PDF 导出失败：${e.message}` : "PDF 导出失败");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  if (!state) return <div className="py-24 text-center text-[13px] text-sub">加载中…</div>;
+
+  const canGenerate = !busy && !!systemPrompt.trim() && platforms.length > 0;
+
+  return (
+    <div>
+      <PageHeader
+        title="文章生成"
+        desc="基于品牌知识库（含已确认事实、产品/服务、问题场景与配图）调用模型生成文章。所有内容严格来自知识库，不编造事实。"
+        actions={
+          <button type="button" className="btn-primary" onClick={() => void generate()} disabled={!canGenerate}>
+            {busy ? "生成中…" : "生成文章"}
+          </button>
+        }
+      />
+
+      {!platforms.length ? (
+        <Card className="mb-4">
+          <div className="p-4 text-[13px] text-sub">
+            未检测到已配置且启用的模型平台。请先到「系统设置」配置 API Key 并启用至少一个平台。
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
+        {/* 左：配置区 */}
+        <div className="xl:col-span-2 space-y-4">
+          <SectionCard title="生成模型" bodyClass="px-5 py-3">
+            <select className="inp" value={engineId} onChange={(e) => chooseEngine(e.target.value)}>
+              {platforms.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.model}
+                </option>
+              ))}
+            </select>
+          </SectionCard>
+
+          <SectionCard title="生成要求" sub="系统提示词约束 AI 输出边界；补充要求说明本次写作主题与侧重">
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="inp-lbl">主题 / 补充要求（可选）</label>
+                <textarea
+                  className="inp-area h-[150px] resize-none overflow-y-auto"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="如：面向医院采购负责人，突出温控精度与售后响应"
+                />
+              </div>
+              <div>
+                <label className="inp-lbl !mb-0 block">系统提示词</label>
+                <div className="relative rounded-lg border border-line bg-canvas px-3 py-2 pr-14 text-[12px] text-ink leading-relaxed whitespace-pre-wrap break-words min-h-[44px]">
+                  {systemPrompt}
+                  <button
+                    type="button"
+                    className="absolute top-1.5 right-2 text-[11px] text-brand hover:underline bg-canvas pl-1"
+                    onClick={() => {
+                      setPromptDraft(systemPrompt);
+                      setEditingPrompt(true);
+                    }}
+                  >
+                    修改
+                  </button>
+                </div>
+                <p className="text-[11px] text-sub mt-2 leading-relaxed">
+                  默认：{DEFAULT_PROMPT} 生成时还会附加「仅使用已确认事实、不得编造、避免绝对化用语」等硬性要求。
+                </p>
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="生成范围" sub="选择要纳入文章的产品/服务与问题场景；不选则默认全部知识库">
+            <div className="p-5 space-y-5">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[12px] font-medium text-ink">产品 / 服务</label>
+                  <span className="text-[11px] text-sub">已选 {productIds.length} / {products.length}</span>
+                </div>
+                {products.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {products.map((p) => {
+                      const on = productIds.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => toggle(p.id, productIds, setProductIds)}
+                          className={`chip border transition-colors ${
+                            on ? "border-[#B9C8F5] bg-brand-soft text-brand" : "border-line bg-white text-ink hover:bg-canvas"
+                          }`}
+                        >
+                          {p.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-sub">知识库暂无产品/服务，文章将仅基于品牌基础信息生成。</p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[12px] font-medium text-ink">目标问题</label>
+                  <span className="text-[11px] text-sub">已选 {questionIds.length} / {questions.length}</span>
+                </div>
+                {questions.length ? (
+                  <div className="max-h-[220px] overflow-auto space-y-1 pr-1">
+                    {questions.map((q) => {
+                      const on = questionIds.includes(q.id);
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => toggle(q.id, questionIds, setQuestionIds)}
+                          className={`w-full text-left flex items-start gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                            on ? "border-[#B9C8F5] bg-brand-soft/50" : "border-line bg-white hover:bg-canvas"
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                              on ? "bg-brand border-brand text-white" : "border-[#CBD5E1]"
+                            }`}
+                          >
+                            {on ? "✓" : ""}
+                          </span>
+                          <span className="text-[12px] text-ink leading-snug">{q.text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-sub">暂无问题集，可跳过。</p>
+                )}
+              </div>
+
+              {availableImages.length ? (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[12px] font-medium text-ink">配图引用</label>
+                    <span className="text-[11px] text-sub">已选 {imgRefs.length}</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {availableImages.map((img) => {
+                      const on = imgRefs.some((i) => i.name === img.name);
+                      const ref = imgRefs.find((i) => i.name === img.name);
+                      return (
+                        <div key={img.name} className={`rounded-lg border px-2.5 py-2 ${on ? "border-[#B9C8F5] bg-brand-soft/30" : "border-line bg-white"}`}>
+                          <button type="button" onClick={() => toggleImage(img)} className="w-full flex items-center gap-2 text-left">
+                            <span className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 ${on ? "bg-brand border-brand text-white" : "border-[#CBD5E1]"}`}>
+                              {on ? "✓" : ""}
+                            </span>
+                            <span className="text-[12px] text-ink truncate flex-1" title={img.name}>{img.name}</span>
+                            <span className="text-[10px] text-sub shrink-0">{img.from}</span>
+                          </button>
+                          {on ? (
+                            <input
+                              className="inp mt-2 h-8 text-[11px]"
+                              value={ref?.note ?? ""}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setImgRefs((prev) => prev.map((i) => (i.name === img.name ? { ...i, note: v } : i)));
+                              }}
+                              placeholder="图片说明（可选，如：产品外观图）"
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10.5px] text-sub mt-2">图片以「配图建议：文件名」写入文章，模型不会直接读取图片内容。</p>
+                </div>
+              ) : null}
+            </div>
+          </SectionCard>
+
+        </div>
+
+        {/* 右：结果区 */}
+        <div className="xl:col-span-3">
+          <SectionCard
+            title="生成结果"
+            sub={result?.engine ? `由 ${result.engine} 生成 · 排版预览` : "生成后在此预览，可复制或导出"}
+            right={
+              result ? (
+                <div className="flex items-center gap-2">
+                  <button type="button" className="btn-ghost h-8 text-[12px]" onClick={() => void copy()}>
+                    {copied ? "已复制" : "复制"}
+                  </button>
+                  <button type="button" className="btn-ghost h-8 text-[12px]" onClick={downloadMd}>
+                    导出 MD
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary h-8 text-[12px]"
+                    onClick={() => void exportPdf()}
+                    disabled={exportingPdf}
+                  >
+                    {exportingPdf ? "导出中…" : "导出 PDF"}
+                  </button>
+                </div>
+              ) : null
+            }
+          >
+            {error ? (
+              <div className="p-5">
+                <div className="rounded-lg border border-[#F3C4C0] bg-[#FEF3F2] px-3 py-2.5 text-[12.5px] text-[#B42318]">
+                  {error}
+                </div>
+              </div>
+            ) : busy ? (
+              <div className="p-10 text-center text-[13px] text-sub">正在生成文章，可能需要 30–120 秒…</div>
+            ) : result ? (
+              <div className="p-5">
+                <div ref={paperRef} className="article-paper rounded-lg border border-line px-6 py-7 md:px-8">
+                  <div className="article-body">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                      {enrichArticleImages(result.text, imageUrlByName)}
+                    </ReactMarkdown>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-10 text-center">
+                <div className="text-[13px] text-ink mb-1">尚未生成文章</div>
+                <div className="text-[11.5px] text-sub leading-relaxed">
+                  在左侧选择模型并设置生成要求与范围后点击「生成文章」。
+                  <br />
+                  内容严格来自知识库已确认事实，不会编造数据或资质。
+                </div>
+              </div>
+            )}
+          </SectionCard>
+        </div>
+      </div>
+
+      {editingPrompt ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/35 px-4 py-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="修改系统提示词"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEditingPrompt(false);
+          }}
+        >
+          <div className="w-full max-w-[560px] rounded-2xl border border-line bg-white shadow-2xl flex flex-col max-h-[calc(100vh-48px)] my-auto">
+            <div className="px-5 py-3.5 border-b border-line flex items-start justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <div className="text-[14px] font-medium text-ink">修改系统提示词</div>
+                <div className="text-[11px] text-sub mt-0.5 leading-relaxed">
+                  系统提示词置于所有内容之前，用于约束 AI 输出边界
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPrompt(false)}
+                className="btn-ghost h-7 text-[12px] shrink-0"
+              >
+                关闭
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto scroll-thin px-5 py-4">
+              <textarea
+                className="inp-area h-[220px] resize-none overflow-y-auto"
+                value={promptDraft}
+                onChange={(e) => setPromptDraft(e.target.value)}
+                placeholder={DEFAULT_PROMPT}
+                autoFocus
+              />
+              <p className="text-[11px] text-sub mt-2 leading-relaxed">
+                默认：{DEFAULT_PROMPT}。点「保存」后生效，生成文章时将使用保存后的内容。
+              </p>
+            </div>
+            <div className="px-5 py-3 border-t border-line bg-[#FAFBFD] flex items-center justify-between gap-2 flex-wrap rounded-b-2xl shrink-0">
+              <button
+                type="button"
+                className="text-[11px] text-brand hover:underline"
+                onClick={() => setPromptDraft(DEFAULT_PROMPT)}
+              >
+                恢复默认
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost h-7 px-3 text-[11.5px]"
+                  onClick={() => setEditingPrompt(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary h-7 px-3 text-[11.5px]"
+                  onClick={() => {
+                    setSystemPrompt(promptDraft.trim() || DEFAULT_PROMPT);
+                    setEditingPrompt(false);
+                  }}
+                >
+                  保存
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

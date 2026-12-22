@@ -3,6 +3,7 @@ import { cleanNote, deriveAliases, nextCompetitorId, withDerivedAliases } from "
 import { mutate, readDb } from "./db";
 import { activeEngines } from "./platforms";
 import { askArk } from "./providers/ark";
+import { BRAND_BIND_ID } from "./questions";
 import type { Answer, CompetitorCandidate, CompetitorSeed, DB, QuestionSeed } from "./types";
 import type { CompetitorScope } from "./view";
 
@@ -267,7 +268,8 @@ export function collectLocalCandidates(db: DB, answers: Answer[]): { productId: 
     if (a.error || !a.text) continue;
     const q = qmap.get(a.qid);
     // 只用产品认知题提取疑似品牌：场景 / 招标参数题的标题多为技术参数（如「升温」「闭环」「质保期」），不是品牌
-    if (!q || !q.productId || q.type !== "product") continue;
+    // 绑定品牌的问题不是产品口径，不参与按产品提取候选竞品
+    if (!q || !q.productId || q.productId === BRAND_BIND_ID || q.type !== "product") continue;
     const order = buildBrandOrder(a.text, db);
     const seen = new Set<string>();
     for (const e of order) {

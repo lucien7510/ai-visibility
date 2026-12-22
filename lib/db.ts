@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { emptyDb, specsByProduct } from "./seed";
-import { normalizeAliases, normalizeCustomerCases, normalizeHonors, normalizeModels, normalizePatents, normalizeSocial } from "./kb";
+import { normalizeAliases, normalizeBrandAssets, normalizeCustomerCases, normalizeHonors, normalizeModels, normalizePatents, normalizeSocial } from "./kb";
 import { normalizeQuestionsForDb } from "./questions";
 import { inferCompetitorProductId, normalizeCompetitors } from "./competitors";
 import { mergeEngines, normalizeEngineEnabled, PLATFORM_MAP } from "./platforms";
@@ -91,6 +91,7 @@ function migrate(raw: Record<string, unknown>): DB {
   const brand = {
     ...seed.brand,
     ...rawBrand,
+    assets: normalizeBrandAssets(rawBrand.assets ?? []),
     aliases: Array.isArray(rawBrand.aliases) ? (rawBrand.aliases as string[]) : seed.brand.aliases,
     // v3：客户案例 / 知识产权 / 荣誉资质 改为结构化条目，旧的纯文本按行迁移
     customers: normalizeCustomerCases(rawBrand.customers ?? []),

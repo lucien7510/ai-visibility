@@ -1,17 +1,26 @@
 {
   "name": "ai-visibility-saas",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
-    "dev": "next dev -p 3100",
+    "dev": "next dev -H 127.0.0.1 -p 3110",
     "build": "next build",
-    "start": "next start -p 3100"
+    "start": "next start -H 127.0.0.1 -p 3110",
+    "up": "node scripts/start.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "echarts": "5.5.1",
+    "html2canvas": "1.4.1",
+    "jspdf": "2.5.2",
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "react-markdown": "9.0.1",
+    "remark-gfm": "4.0.0",
     "xlsx": "^0.18.5",
     "xlsx-js-style": "^1.2.0"
   },

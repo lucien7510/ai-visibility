@@ -8,6 +8,7 @@ import { catalogEngines } from "./platforms";
  */
 const brand: Brand = {
   logo: "",
+  assets: [],
   name: "",
   shortName: "",
   enName: "",

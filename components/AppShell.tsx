@@ -15,6 +15,7 @@ const nav = [
   { href: "/analysis", label: "可见度分析", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { href: "/competitors", label: "竞品分析", icon: "M8 11a3 3 0 100-6 3 3 0 000 6zM17 11a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5M14 20c0-3 3-5 6-5" },
   { href: "/sources", label: "信源资产", icon: "M9 15l6-6M8 12l-2 2a3 3 0 104 4l2-2M14 8l2-2a3 3 0 014 4l-2 2" },
+  { href: "/articles", label: "文章生成", icon: "M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {

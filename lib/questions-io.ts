@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx-js-style";
 import {
+  BRAND_BIND_ID,
   DIRECTIONS,
   DIRECTION_LABEL,
   TOPIC_TYPES,
@@ -8,7 +9,7 @@ import {
   isTopicType,
   prepareQuestions,
 } from "./questions";
-import type { DB, Product, QType, QuestionSeed } from "./types";
+import type { Brand, DB, Product, QType, QuestionSeed } from "./types";
 import { bufferOf, contentSheet, guideSheet, nowCST, templateSheet } from "./xlsx-kit";
 
 // ───────────────────────── 工作表约定 ─────────────────────────
@@ -18,14 +19,14 @@ const SHEET = {
   questions: "题库",
 };
 
-const Q_HEAD = ["序号", "问题方向", "GEO场景问题", "选题类型", "绑定产品或服务", "目标人群及场景"];
+const Q_HEAD = ["序号", "问题方向", "GEO场景问题", "选题类型", "绑定品牌 / 产品服务", "目标人群及场景"];
 
 const Q_GUIDE_ROWS: unknown[][] = [
   ["问题集基线 · 题库填写说明"],
   [],
   ["一、模板怎么用"],
   ["1", "在「问题集基线」点击「导出模板」下载本工作簿；本模板只包含表头、示例行与填写要求，不含线上题库数据。"],
-  ["2", "只需填写「题库」工作表：一行一道题，填写 问题方向、GEO场景问题、选题类型、绑定产品或服务、目标人群及场景；「序号」由系统自动编号，可留空，无需手工维护。"],
+  ["2", "只需填写「题库」工作表：一行一道题，填写 问题方向、GEO场景问题、选题类型、绑定品牌 / 产品服务、目标人群及场景；「序号」由系统自动编号，可留空，无需手工维护。"],
   ["3", "问题方向只能填：品牌认知 / 产品认知 / 场景认知（也可简填 品牌 / 产品 / 场景）；带品牌的题请归入品牌认知，产品认知与场景认知默认不含品牌词，用于衡量「无品牌推荐」。"],
   ["4", "表头行请勿删除、改名或调整列顺序；空白行可保留，也可自行加行。"],
   ["5", "浅黄色行为示例行，请替换为真实题目或整行删除；导入时与示例完全相同的行会被自动忽略。"],
@@ -35,17 +36,17 @@ const Q_GUIDE_ROWS: unknown[][] = [
   [],
   ["二、「题库」工作表填写要求"],
   ["工作表", "填写要求", "是否必填"],
-  ["题库", "一行一道题：问题方向（品牌认知 / 产品认知 / 场景认知）、GEO场景问题（题干，必填）、选题类型（下拉枚举，见下方）、绑定产品或服务（填产品/服务名称、别名或型号，留空表示不绑定）、目标人群及场景。序号列可留空。", "是"],
+  ["题库", "一行一道题：问题方向（品牌认知 / 产品认知 / 场景认知）、GEO场景问题（题干，必填）、选题类型（下拉枚举，见下方）、绑定品牌 / 产品服务（填「品牌」「本品牌」或品牌名绑定本品牌；或填产品/服务名称、别名或型号；留空表示不绑定）、目标人群及场景。序号列可留空。", "是"],
   [],
   ["三、可选项说明"],
   ["问题方向", "品牌认知（已知品牌后，AI 答得对不对）/ 产品认知（不含品牌词的品类推荐）/ 场景认知（场景问题能否进入方案）", ""],
   ["选题类型", TOPIC_TYPES.join(" / "), ""],
-  ["绑定产品或服务", "填产品 / 服务名称（可带「产品 ·」「服务 ·」前缀），也支持别名、规格型号；留空或填「不绑定」表示不绑定。", ""],
+  ["绑定品牌 / 产品服务", "绑定品牌：填「品牌」「本品牌」、「品牌 · 名称」，或品牌名称 / 简称 / 别名（如 某某品牌）；绑定产品/服务：填产品 / 服务名称（可带「产品 ·」「服务 ·」前缀），也支持别名、规格型号；留空或填「不绑定」表示不绑定。每题只能绑定一个对象。", ""],
   ["序号", "由系统按问题方向自动连续编号，模板与导入均不需要手工填写；导出内容里的序号仅供参考。", ""],
 ];
 
 const Q_EXAMPLES: string[][] = [
-  ["", "品牌认知", "（示例）某医用控温仪品牌的注册证编号与适用范围是什么？", "资质合规", "", "设备科 / 采购 · 资质核验"],
+  ["", "品牌认知", "（示例）某医用控温仪品牌的注册证编号与适用范围是什么？", "资质合规", "品牌", "设备科 / 采购 · 资质核验"],
   ["", "产品认知", "（示例）ICU 患者亚低温治疗设备推荐哪些品牌？", "产品推荐", "医用控温仪", "ICU / 设备科 · 设备选型"],
   ["", "场景认知", "（示例）手术室如何为患者选择术中保温设备？", "场景方案", "", "手术室 / 护理部 · 患者保温"],
 ];
@@ -80,7 +81,11 @@ export function buildQuestionsContentExport(db: DB): Buffer {
   const prodName = new Map((db.products ?? []).map((p) => [p.id, p.name] as const));
 
   const countType = (t: QType) => qs.filter((q) => q.type === t).length;
-  const bound = qs.filter((q) => q.productId && prodName.has(q.productId)).length;
+  const brandLabel = db.brand.shortName || db.brand.name || "本品牌";
+  const brandBound = qs.filter((q) => q.productId === BRAND_BIND_ID).length;
+  const bound = qs.filter(
+    (q) => q.productId && (q.productId === BRAND_BIND_ID ? true : prodName.has(q.productId))
+  ).length;
   const overviewRows: unknown[][] = [
     ["题目总数", qs.length, "当前问题集基线全部题目"],
     ...DIRECTIONS.map((t) => [DIRECTION_LABEL[t], countType(t), {
@@ -88,8 +93,9 @@ export function buildQuestionsContentExport(db: DB): Buffer {
       product: "不含品牌词的品类推荐",
       scene: "场景问题能否进入方案",
     }[t]]),
-    ["已绑定产品 / 服务", bound, "题目关联了产品或服务"],
-    ["未绑定", qs.length - bound, "不绑定产品或服务的题目"],
+    ["已绑定", bound, "题目关联了品牌、产品或服务"],
+    ["其中：绑定品牌", brandBound, "题目绑定到本品牌"],
+    ["未绑定", qs.length - bound, "不绑定品牌、产品或服务的题目"],
   ];
   XLSX.utils.book_append_sheet(
     wb,
@@ -109,7 +115,11 @@ export function buildQuestionsContentExport(db: DB): Buffer {
     DIRECTION_LABEL[q.type] ?? q.type,
     q.text,
     q.topicType || "未分类",
-    q.productId ? prodName.get(q.productId) ?? "原绑定产品已删除" : "不绑定",
+    q.productId
+      ? q.productId === BRAND_BIND_ID
+        ? `品牌 · ${brandLabel}`
+        : prodName.get(q.productId) ?? "原绑定产品已删除"
+      : "不绑定",
     q.audience ?? "",
   ]);
   XLSX.utils.book_append_sheet(
@@ -211,6 +221,17 @@ function matchProductRef(ref: string, products: Product[]): Product | null {
   );
 }
 
+/** 绑定品牌：支持「品牌」「本品牌」「品牌 · 名称」或品牌名称 / 简称 / 别名 */
+function isBrandRef(ref: string, brand: Brand): boolean {
+  const r = ref.trim();
+  if (!r) return false;
+  if (/^(品牌|本品牌)$/.test(r) || /^品牌\s*[·:：]/.test(r)) return true;
+  const lower = r.toLowerCase();
+  return [brand.name, brand.shortName, ...(brand.aliases ?? [])]
+    .map((x) => String(x ?? "").trim().toLowerCase())
+    .some((x) => !!x && x === lower);
+}
+
 export class QuestionLockedError extends Error {}
 
 export interface QuestionImportSummary {
@@ -262,7 +283,11 @@ export function applyQuestionImport(db: DB, buffer: Buffer): QuestionImportSumma
   const iDir = colIndex(header, ["问题方向", "方向"], 1);
   const iText = colIndex(header, ["GEO场景问题", "场景问题", "题干", "问题"], 2);
   const iTopic = colIndex(header, ["选题类型", "题型"], 3);
-  const iProduct = colIndex(header, ["绑定产品或服务", "绑定产品", "产品/服务", "产品或服务"], 4);
+  const iProduct = colIndex(
+    header,
+    ["绑定产品或服务", "绑定品牌/产品服务", "绑定品牌/产品或服务", "绑定品牌或产品服务", "绑定品牌", "绑定产品", "绑定对象", "产品/服务", "产品或服务"],
+    4
+  );
   const iAud = colIndex(header, ["目标人群及场景", "目标人群", "人群及场景"], 5);
 
   const products = db.products ?? [];
@@ -305,7 +330,8 @@ export function applyQuestionImport(db: DB, buffer: Buffer): QuestionImportSumma
     if (prodRaw && !UNBOUND.test(prodRaw)) {
       const prod = matchProductRef(prodRaw, products);
       if (prod) productId = prod.id;
-      else warnings.push(`第 ${line} 行：未找到产品 / 服务「${prodRaw}」，已设为不绑定`);
+      else if (isBrandRef(prodRaw, db.brand)) productId = BRAND_BIND_ID;
+      else warnings.push(`第 ${line} 行：未找到品牌 / 产品 / 服务「${prodRaw}」，已设为不绑定`);
     }
 
     parsed.push({ type, text, topicType, productId, audience });

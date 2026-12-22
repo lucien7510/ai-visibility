@@ -26,7 +26,7 @@ import type {
   StateView,
   TrendPoint,
 } from "./view";
-import { isQuestionEditLocked, sortQuestionsByDirection } from "./questions";
+import { BRAND_BIND_ID, isQuestionEditLocked, sortQuestionsByDirection } from "./questions";
 import { deriveAliases } from "./competitors";
 import { buildBrandOrder, firstIndexOf, selfTermsOf } from "./brands";
 import { deriveShort, enabledEngines, engineKey, GATEWAY_MAP, gatewayOf, maskKey, PLATFORM_MAP, vendorOf } from "./platforms";
@@ -1371,7 +1371,11 @@ export function buildState(dbRaw: DB, requestedRunId?: string | null): StateView
         citations: a.citations.map((c) => ({ url: c.url, title: c.title, domain: c.domain })),
         accuracy: q.type === "brand" ? accuracyOf(q, a.text) : null,
         productId: q.productId ?? null,
-        productName: q.productId ? db.products.find((p) => p.id === q.productId)?.name ?? null : null,
+        productName: q.productId
+          ? q.productId === BRAND_BIND_ID
+            ? `品牌 · ${db.brand.shortName || db.brand.name || "本品牌"}`
+            : db.products.find((p) => p.id === q.productId)?.name ?? null
+          : null,
       });
     }
     snapshots.sort((a, b) => (a.at < b.at ? 1 : -1));

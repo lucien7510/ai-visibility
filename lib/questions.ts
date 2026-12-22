@@ -1,5 +1,12 @@
 import type { DB, QType, QuestionSeed } from "./types";
 
+/** 问题绑定对象：产品/服务 id，或该固定标识表示绑定本品牌（null 表示不绑定） */
+export const BRAND_BIND_ID = "__brand__";
+
+export function isBrandBound(productId: string | null | undefined): boolean {
+  return productId === BRAND_BIND_ID;
+}
+
 /** 问题方向（即原有三层基线）：品牌认知 / 产品认知 / 场景认知 */
 export const DIRECTIONS: QType[] = ["brand", "product", "scene"];
 
@@ -127,7 +134,11 @@ export function normalizeQuestionsForDb(list: unknown, productIds?: string[]): Q
   const out = list
     .map((raw) => (raw && typeof raw === "object" ? fillQuestionDefaults(raw as QuestionSeed) : null))
     .filter((q): q is QuestionSeed => !!q && typeof q.id === "string" && !!q.id)
-    .map((q) => (productSet && q.productId && !productSet.has(q.productId) ? { ...q, productId: null } : q));
+    .map((q) =>
+      productSet && q.productId && q.productId !== BRAND_BIND_ID && !productSet.has(q.productId)
+        ? { ...q, productId: null }
+        : q
+    );
   return sortQuestionsByDirection(out);
 }
 
@@ -164,7 +175,7 @@ export interface SaveResult {
  * - 问题方向只能是 brand / product / scene
  * - GEO 场景问题必填
  * - 选题类型必须是下拉枚举之一
- * - 绑定产品或服务必须是当前存在的产品 id，否则置空
+ * - 绑定对象必须是当前存在的产品 id 或品牌绑定标识，否则置空
  * - 已存在的题目保留权重、启用状态与事实校验规则；新题生成序号并给默认权重
  */
 export function prepareQuestions(
@@ -173,7 +184,7 @@ export function prepareQuestions(
   productIds: string[]
 ): QuestionSeed[] {
   if (!Array.isArray(input)) throw new Error("提交格式错误：questions 应为数组");
-  if (!input.length) throw new Error("至少保留 1 道题目");
+  // 允许提交空数组：问题集可以全部清空（0 题）
 
   const byId = new Map(existing.map((q) => [q.id, q]));
   const taken = new Set(existing.map((q) => q.id));
@@ -193,7 +204,7 @@ export function prepareQuestions(
     const topicType = String(r.topicType ?? "").trim();
     if (!isTopicType(topicType)) throw new Error(`第 ${rowNo} 行：请选择选题类型`);
     const rawPid = typeof r.productId === "string" && r.productId ? r.productId : null;
-    const productId = rawPid && productSet.has(rawPid) ? rawPid : null;
+    const productId = rawPid && (rawPid === BRAND_BIND_ID || productSet.has(rawPid)) ? rawPid : null;
     const audience = String(r.audience ?? "").trim();
 
     let id = String(r.id ?? "").trim();

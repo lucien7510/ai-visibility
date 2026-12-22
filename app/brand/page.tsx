@@ -29,9 +29,11 @@ import type { UploadKind } from "@/lib/upload-limits";
 import { fmtCST } from "@/lib/view";
 import type {
   Brand,
+  BrandAsset,
   ContactItem,
   CustomerCase,
   HonorItem,
+  MediaKind,
   PatentItem,
   Product,
   ProductAsset,
@@ -65,7 +67,6 @@ const noticeStyle: Record<Notice["tone"], string> = {
 
 const CONTACT_SUGGESTIONS = [
   "销售电话",
-  "销售电话2",
   "售后电话",
   "客服热线",
   "商务合作",
@@ -388,6 +389,181 @@ function AssetUpload({
         {lim.accept.join(" / ")}，单个 ≤ {lim.maxLabel}
       </span>
       {err ? <div className="text-[11px] text-rise mt-1.5 leading-snug">{err}</div> : null}
+    </div>
+  );
+}
+
+const MEDIA_LABELS: Record<MediaKind, string> = { image: "图片", brochure: "画册/资料", video: "视频" };
+
+/**
+ * 品牌宣传资料：图片 / 画册 / 视频，支持自定义分类。
+ * 每次增改删后立即 PUT 保存 brand.assets（整表提交），不依赖基础信息弹窗。
+ */
+function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (next: BrandAsset[]) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [kind, setKind] = useState<MediaKind>("image");
+  const [category, setCategory] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const lim = UPLOAD_LIMITS[kind];
+
+  /** 提交整份 assets 到后端 */
+  const persist = async (next: BrandAsset[]) => {
+    setSaving(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/kb", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand: { assets: next } }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) throw new Error(data?.error ?? "保存失败");
+      onSaved(next);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "保存失败");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onPick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!files.length) return;
+    setErr(null);
+    const valid: File[] = [];
+    for (const f of files) {
+      if (!lim.accept.includes(extOf(f.name))) {
+        setErr(`「${f.name}」格式不支持，仅支持 ${lim.accept.join(" / ")}`);
+        continue;
+      }
+      if (f.size <= 0) {
+        setErr(`「${f.name}」是空文件`);
+        continue;
+      }
+      if (f.size > lim.maxBytes) {
+        setErr(`「${f.name}」大小 ${fmtBytes(f.size)}，超过 ${lim.maxLabel}，已跳过`);
+        continue;
+      }
+      valid.push(f);
+    }
+    if (!valid.length) return;
+    setBusy(true);
+    const next = [...assets];
+    try {
+      for (const f of valid) {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("kind", kind);
+        fd.append("category", category.trim());
+        const res = await fetch("/api/kb/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) {
+          setErr(data?.error ?? `「${f.name}」上传失败`);
+          continue;
+        }
+        next.push(data.asset as BrandAsset);
+      }
+      await persist(next);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "上传失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateAsset = (id: string, patch: Partial<BrandAsset>) => persist(assets.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  const removeAsset = (id: string) => persist(assets.filter((a) => a.id !== id));
+
+  // 按分类分组（空分类归入「未分类」），组内保持原顺序
+  const groups: { name: string; items: BrandAsset[] }[] = [];
+  const idx = new Map<string, number>();
+  for (const a of assets) {
+    const key = a.category?.trim() || "未分类";
+    if (!idx.has(key)) {
+      idx.set(key, groups.length);
+      groups.push({ name: key, items: [] });
+    }
+    groups[idx.get(key)!].items.push(a);
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <select value={kind} onChange={(e) => setKind(e.target.value as MediaKind)} className="inp h-8 w-auto text-[12px]">
+          <option value="image">图片</option>
+          <option value="brochure">画册 / 资料</option>
+          <option value="video">视频</option>
+        </select>
+        <input
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          placeholder="分类（选填），如 产品图 / 资质证书 / 宣传视频"
+          className="inp h-8 text-[12px] flex-1 min-w-[180px]"
+        />
+        <input ref={ref} type="file" accept={lim.accept.join(",")} multiple className="hidden" onChange={(e) => void onPick(e)} />
+        <button type="button" onClick={() => ref.current?.click()} disabled={busy || saving} className="btn-primary h-8 text-[12px] disabled:opacity-60">
+          {busy ? "上传中…" : `+ 上传${MEDIA_LABELS[kind]}`}
+        </button>
+        <span className="text-[10px] text-[#94A3B8] w-full">
+          {lim.accept.join(" / ")}，单个 ≤ {lim.maxLabel}；分类会在上传时写入，之后可逐条修改
+        </span>
+      </div>
+
+      {saving ? <div className="text-[11px] text-brand mb-2">保存中…</div> : null}
+      {err ? <div className="text-[11px] text-rise mb-2 leading-snug">{err}</div> : null}
+
+      {groups.length ? (
+        <div className="space-y-3">
+          {groups.map((g) => (
+            <div key={g.name}>
+              <div className="text-[11px] font-medium text-sub mb-1.5">
+                {g.name} <span className="text-[#94A3B8]">（{g.items.length}）</span>
+              </div>
+              <div className="space-y-1.5">
+                {g.items.map((a) => (
+                  <div key={a.id} className="flex items-center gap-2 rounded-lg border border-line bg-[#FCFDFE] px-2.5 py-1.5">
+                    <span className="chip bg-canvas text-sub border border-line shrink-0">{MEDIA_LABELS[a.kind]}</span>
+                    {a.kind === "image" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.url} alt={a.name} className="w-9 h-9 rounded object-cover border border-line shrink-0" />
+                    ) : a.kind === "video" ? (
+                      <video src={a.url} className="w-12 h-9 rounded border border-line shrink-0" muted preload="metadata" />
+                    ) : (
+                      <span className="w-9 h-9 rounded border border-line bg-white flex items-center justify-center text-[13px] text-sub shrink-0">📄</span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <a href={a.url} target="_blank" rel="noreferrer" className="text-[12px] text-brand hover:underline block truncate" title={a.name}>
+                        {a.name}
+                      </a>
+                      <div className="text-[10px] text-[#94A3B8]">{fmtBytes(a.size)}</div>
+                    </div>
+                    <input
+                      key={`${a.id}-${a.category ?? ""}`}
+                      defaultValue={a.category ?? ""}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== (a.category ?? "")) updateAsset(a.id, { category: v });
+                      }}
+                      placeholder="分类"
+                      className="inp h-7 w-28 text-[11px]"
+                    />
+                    <button type="button" onClick={() => removeAsset(a.id)} className="text-[11px] text-rise hover:underline shrink-0">
+                      删除
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-[12px] text-[#B0B8C4] border border-dashed border-line rounded-lg px-3 py-4 text-center">
+          暂无品牌宣传资料，选择类型、填写分类后可上传图片 / 画册 / 视频
+        </div>
+      )}
     </div>
   );
 }
@@ -1809,7 +1985,7 @@ export default function BrandPage() {
               </div>
             )}
             <div className="text-[10px] text-[#94A3B8] mt-2 leading-snug">
-              名称可自由填写（如 销售电话、销售电话2、售后电话、客服热线、电子邮箱、微信公众号）；电话类号码会作为品牌层「联系方式」校验口径。
+              名称可自由填写（如 销售电话、售后电话、客服热线、电子邮箱、微信公众号）；电话类号码会作为品牌层「联系方式」校验口径。
             </div>
           </div>
         </div>
@@ -2417,6 +2593,13 @@ export default function BrandPage() {
                     )}
                   </div>
                 </div>
+              </SectionCard>
+
+              <SectionCard
+                title="品牌宣传资料"
+                sub="上传品牌级图片 / 画册 / 视频，可自定义分类；这些资料也会作为「文章生成」的配图来源"
+              >
+                <BrandMediaPanel assets={b.assets ?? []} onSaved={() => void refresh()} />
               </SectionCard>
 
               <SectionCard

@@ -3,6 +3,8 @@ export type QType = "brand" | "product" | "scene";
 export interface Brand {
   /** 品牌 logo：图片 URL 或上传后的 data URL（data:image/...） */
   logo?: string;
+  /** 品牌媒体资产：图片 / 画册 / 视频，可自定义分类 */
+  assets?: BrandAsset[];
   /** 公司全称（工商登记名称） */
   name: string;
   /** 品牌简称 */
@@ -87,7 +89,7 @@ export interface HonorItem {
   productIds?: string[];
 }
 
-/** 联系方式：可多条，如 销售电话 / 销售电话2 / 售后电话 */
+/** 联系方式：可多条，如 销售电话 / 售后电话 / 客服热线 */
 export interface ContactItem {
   id: string;
   label: string;
@@ -111,7 +113,7 @@ export interface SpecRow {
   value: string;
 }
 
-/** 产品附件：产品图片 / 产品彩页等上传文件 */
+/** 附件：产品图片 / 彩页 / 品牌媒体资产等上传文件 */
 export interface ProductAsset {
   id: string;
   /** 原始文件名 */
@@ -122,6 +124,16 @@ export interface ProductAsset {
   size: number;
   mime?: string;
   uploadedAt: string;
+}
+
+/** 媒体资产类型：图片 / 画册资料 / 视频 */
+export type MediaKind = "image" | "brochure" | "video";
+
+/** 品牌基础信息层的媒体资产：支持自定义分类 */
+export interface BrandAsset extends ProductAsset {
+  kind: MediaKind;
+  /** 自定义分类（如 产品图 / 资质证书 / 宣传视频），可为空 */
+  category: string;
 }
 
 /** 产品 / 服务 */
@@ -186,7 +198,7 @@ export interface QuestionSeed {
   type: QType;
   /** GEO 场景问题（题干） */
   text: string;
-  /** 绑定产品或服务 id；null 表示不绑定 */
+  /** 绑定对象：产品/服务 id，或 "__brand__" 表示绑定本品牌；null 表示不绑定 */
   productId: string | null;
   weight: number;
   enabled: boolean;

@@ -1,26 +1,28 @@
-AI 可见度分析 SaaS —— 单服务版本（开源清理版）
+AI 可见度监测（GEO Monitor）—— 单机版启动说明
 
-一、这是什么
-- 单个 Next.js 应用（app/ lib/ components/ public/），无登录、无多用户、无配额，所有内容为单工作区。
-- 数据目录 .data/ 为空白模板：首次启动时自动生成，不含任何真实企业、产品或采集数据。
-- 品牌资料、产品、问题、竞品等由使用者在界面中自行录入。
+一、最快方式：双击启动
+1. 先确认电脑装了 Node.js 20+（https://nodejs.org/en/download ，装 LTS 版即可）。
+2. Windows 双击 start.bat；macOS 双击 start.command。
+3. 首次会自动下载依赖并构建（约 1–2 分钟），随后自动打开浏览器进入 http://127.0.0.1:3110 。
+4. 使用期间不要关闭弹出的黑色 / 终端窗口，关掉即停止服务。
 
-二、如何运行
-1. 需要 Node.js 20+。
-2. 在本目录执行：
-     npm install
-     npx next dev -p 3110
-   （package.json 的 npm run dev 默认端口 3100，可用 -p 参数改成其他端口避免冲突。）
-3. 浏览器打开 http://localhost:3110 。
-4. 生产模式：npm run build 后 npx next start -p 3110 。
+二、命令行启动
+    npm ci
+    npm run up
+   （自动构建、选可用端口：默认 3110，被占用顺延；仅监听 127.0.0.1）
 
-三、API 密钥配置
-- 本仓库不含任何 API 密钥。请通过环境变量或界面「系统设置」自行配置：
-    ARK_API_KEY / DEEPSEEK_API_KEY / MOONSHOT_API_KEY / HUNYUAN_API_KEY /
-    DASHSCOPE_API_KEY / QIANFAN_API_KEY / ZHIPU_API_KEY / SPARK_API_KEY /
-    STEPFUN_API_KEY / MINIMAX_API_KEY / BAICHUAN_API_KEY / YI_API_KEY
-- 切勿将填有密钥的 .data/db.json 提交到版本库。
+三、AI 助手部署
+   把仓库地址交给 AI 编程助手，让它按根目录 AGENTS.md 部署并验收即可。
 
-四、说明
-- 未包含 node_modules，首次运行需 npm install（依赖版本见 package.json）。
-- 建议将 .data/ 加入 .gitignore，避免本地数据被提交。
+四、API 密钥
+- 复制 .env.example 为 .env 填写，或在界面「系统设置」里填写。
+- 至少配置一个模型平台的 Key 才能采集与生成文章。
+- 切勿把填有密钥的 .env 或 .data/db.json 提交到版本库。
+
+五、数据位置
+- 品牌知识库、产品、问题集、监测结果、设置：.data/db.json
+- 上传的图片 / 画册 / 视频：.data/uploads/
+- .data/ 与 .env 已被 .gitignore 忽略；备份直接拷贝整个 .data/ 目录。
+
+六、安全提醒
+- 本项目无登录、无多用户，默认仅本机可访问（127.0.0.1）；不要直接暴露到公网。

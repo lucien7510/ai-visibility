@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useData } from "@/components/DataProvider";
 import { Card, Chip, PageHeader, SectionCard, Td, Th } from "@/components/ui";
 import {
+  BRAND_BIND_ID,
   DEFAULT_TOPIC_BY_DIRECTION,
   DIRECTIONS,
   DIRECTION_DESC,
@@ -133,9 +134,13 @@ export default function QuestionsPage() {
   const cnt = (t: QType) => questions.filter((q) => q.type === t).length;
   const totalQ = questions.length;
   const productById = new Map(state.products.map((p) => [p.id, p]));
+  /** 本品牌绑定展示文案（品牌名可能尚未填写） */
+  const brandName = state.brand.shortName || state.brand.name || "本品牌";
+  const brandBindLabel = `品牌 · ${brandName}`;
 
   // ───────────── 问题本身的结构统计（不含任何采集 / 提及结果） ─────────────
   const boundTotal = questions.filter((q) => !!q.productId).length;
+  const brandBoundTotal = questions.filter((q) => q.productId === BRAND_BIND_ID).length;
   const directionStats = DIRECTIONS.map((t) => {
     const arr = questions.filter((q) => q.type === t);
     const bound = arr.filter((q) => !!q.productId).length;
@@ -190,6 +195,7 @@ export default function QuestionsPage() {
     if (col === "topic") return topicFilter === "all" ? null : topicFilter;
     if (productFilter === "all") return null;
     if (productFilter === "__unbound__") return "未绑定";
+    if (productFilter === BRAND_BIND_ID) return brandBindLabel;
     return productById.get(productFilter)?.name ?? null;
   };
 
@@ -449,7 +455,8 @@ export default function QuestionsPage() {
             ...topicOptions.map((t) => ({ value: t, label: t, count: topicFilterCounts.get(t) ?? 0 })),
           ]
         : [
-            { value: "all", label: "全部产品 / 服务", count: baseForProduct.length },
+            { value: "all", label: "全部绑定对象", count: baseForProduct.length },
+            { value: BRAND_BIND_ID, label: brandBindLabel, count: productCountOf(BRAND_BIND_ID) },
             ...state.products.map((p) => ({
               value: p.id,
               label: `${p.kind === "service" ? "服务 · " : ""}${p.name}`,
@@ -458,7 +465,7 @@ export default function QuestionsPage() {
             { value: "__unbound__", label: "未绑定", count: unboundCount },
           ];
   const menuCurrentValue = !filterMenu ? "all" : filterMenu.col === "type" ? tab : filterMenu.col === "topic" ? topicFilter : productFilter;
-  const menuTitle = !filterMenu ? "" : filterMenu.col === "type" ? "按问题方向筛选" : filterMenu.col === "topic" ? "按选题类型筛选" : "按绑定产品 / 服务筛选";
+  const menuTitle = !filterMenu ? "" : filterMenu.col === "type" ? "按问题方向筛选" : filterMenu.col === "topic" ? "按选题类型筛选" : "按绑定品牌 / 产品服务筛选";
   const applyMenuValue = (value: string) => {
     if (!filterMenu) return;
     if (filterMenu.col === "type") setTab(value as "all" | QType);
@@ -558,6 +565,7 @@ export default function QuestionsPage() {
   const productSelect = (value: string, onChange: (v: string) => void) => (
     <select className="inp h-8 text-[12px]" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">不绑定</option>
+      <option value={BRAND_BIND_ID}>{brandBindLabel}</option>
       {state.products.map((p) => {
         // 选项全部来自「产品与服务」已填写内容：服务 / 产品名，并带出规格型号与别名
         const models = (p.models ?? []).filter(Boolean);
@@ -569,7 +577,9 @@ export default function QuestionsPage() {
           </option>
         );
       })}
-      {value && !productById.has(value) ? <option value={value}>（原绑定产品已删除）</option> : null}
+      {value && value !== BRAND_BIND_ID && !productById.has(value) ? (
+        <option value={value}>（原绑定产品已删除）</option>
+      ) : null}
     </select>
   );
 
@@ -577,7 +587,7 @@ export default function QuestionsPage() {
     <div>
       <PageHeader
         title="问题集基线"
-        desc="问题集基线只做问题本身的维护与结构分析（问题方向、选题类型、绑定产品或服务、目标人群及场景），不展示采集结果；基线问题一旦冻结就不再随知识库变化，否则跨期对比失效。产品层与场景层默认不含品牌词，用于衡量「无品牌推荐」。采集结果请到「可见度分析」查看。"
+        desc="问题集基线只做问题本身的维护与结构分析（问题方向、选题类型、绑定品牌 / 产品或服务、目标人群及场景），不展示采集结果；基线问题一旦冻结就不再随知识库变化，否则跨期对比失效。产品层与场景层默认不含品牌词，用于衡量「无品牌推荐」。采集结果请到「可见度分析」查看。"
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <a href="/api/questions/template" className="btn-ghost h-8" download title="空白模板：只含表头、示例行与填写要求，不含线上题库">
@@ -633,7 +643,7 @@ export default function QuestionsPage() {
           <span className="text-[11px] text-sub">
             {editingSomething
               ? "行内编辑中，点击该行「保存」生效"
-              : `共 ${totalQ} 题 · 已绑定产品 / 服务 ${boundTotal} 题 · 未绑定 ${totalQ - boundTotal} 题`}
+              : `共 ${totalQ} 题 · 已绑定 ${boundTotal} 题（品牌 ${brandBoundTotal} · 产品 / 服务 ${boundTotal - brandBoundTotal}）· 未绑定 ${totalQ - boundTotal} 题`}
           </span>
         </div>
         <div className="flex items-center gap-1 flex-wrap">
@@ -677,7 +687,7 @@ export default function QuestionsPage() {
 
       <SectionCard
         title="题目列表"
-        sub="点击表头「问题方向 / 选题类型 / 绑定产品或服务」列可筛选题目；行内直接修改或新增，新增题保存后按问题方向自动归位、序号连续重排；可按住题目行在同一问题方向内拖动调整顺序（不会改变问题方向）"
+        sub="点击表头「问题方向 / 选题类型 / 绑定品牌或产品服务」列可筛选题目；行内直接修改或新增，新增题保存后按问题方向自动归位、序号连续重排；可按住题目行在同一问题方向内拖动调整顺序（不会改变问题方向）"
         right={
           <div className="flex items-center gap-2.5">
             <span className="text-[11px] text-sub">
@@ -700,7 +710,7 @@ export default function QuestionsPage() {
               <Th className="w-[150px]">{filterHead("type", "问题方向")}</Th>
               <Th className="w-[210px]">GEO场景问题</Th>
               <Th className="w-[156px]">{filterHead("topic", "选题类型")}</Th>
-              <Th className="w-[196px]">{filterHead("product", "绑定产品或服务")}</Th>
+              <Th className="w-[196px]">{filterHead("product", "绑定品牌 / 产品服务")}</Th>
               <Th className="w-[200px]">目标人群及场景</Th>
               <Th className="w-[84px]">操作</Th>
             </tr>
@@ -814,7 +824,8 @@ export default function QuestionsPage() {
               }
 
               // ── 查看态 ──
-              const prod = q.productId ? productById.get(q.productId) : null;
+              const isBrandBind = q.productId === BRAND_BIND_ID;
+              const prod = q.productId && !isBrandBind ? productById.get(q.productId) : null;
               const hintPos = dropHint?.id === q.id ? dropHint.pos : null;
               const rowShadow =
                 hintPos === "before"
@@ -888,7 +899,12 @@ export default function QuestionsPage() {
                   </Td>
                   <Td className="text-sub text-[12px]">
                     {q.productId ? (
-                      prod ? (
+                      isBrandBind ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Chip tone="blue">品牌</Chip>
+                          {brandName}
+                        </span>
+                      ) : prod ? (
                         <span className="inline-flex items-center gap-1">
                           {prod.kind === "service" ? <Chip tone="purple">服务</Chip> : null}
                           {prod.name}

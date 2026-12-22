@@ -7,6 +7,7 @@ import SnapshotModal from "@/components/SnapshotModal";
 import { useData } from "@/components/DataProvider";
 import { Card, Chip, PageHeader, Progress, SectionCard, Td, Th } from "@/components/ui";
 import { fmtCST } from "@/lib/view";
+import { BRAND_BIND_ID } from "@/lib/questions";
 import type { AnalysisScope, PlatformView, Snapshot, StateView } from "@/lib/view";
 
 export default function AnalysisPage() {
@@ -79,6 +80,8 @@ export default function AnalysisPage() {
       counts.set(k, (counts.get(k) ?? 0) + 1);
     }
     const out: { key: string; name: string; kind: "product" | "service" | "none"; count: number }[] = [];
+    const brandC = counts.get(BRAND_BIND_ID) ?? 0;
+    if (brandC > 0) out.push({ key: BRAND_BIND_ID, name: "品牌", kind: "none", count: brandC });
     for (const p of state.products) {
       const c = counts.get(p.id) ?? 0;
       if (c > 0) out.push({ key: p.id, name: p.name, kind: p.kind === "service" ? "service" : "product", count: c });
@@ -685,9 +688,13 @@ export default function AnalysisPage() {
                                 </div>
                                 <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
                                   <div className="rounded-lg bg-white border border-line p-2">
-                                    <div className="text-sub">绑定产品</div>
+                                    <div className="text-sub">绑定品牌 / 产品</div>
                                     <div className="text-ink mt-0.5 truncate">
-                                      {q.productId ? state.products.find((p) => p.id === q.productId)?.name : "不绑定"}
+                                      {q.productId === BRAND_BIND_ID
+                                        ? `品牌 · ${state.brand.shortName || state.brand.name || "本品牌"}`
+                                        : q.productId
+                                          ? state.products.find((p) => p.id === q.productId)?.name
+                                          : "不绑定"}
                                     </div>
                                   </div>
                                   <div className="rounded-lg bg-white border border-line p-2">
