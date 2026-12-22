@@ -1,6 +1,7 @@
 import { classifyFatalError, truncateError } from "./errors";
 import { adviceFor, type FailureCategory } from "./failure-analysis";
-import { engineKey, searchModeOfEngine, vendorOf } from "./platforms";
+import { searchModeOfEngine, vendorOf } from "./platforms";
+import { engineKey } from "./platform-keys";
 import { callEngineModel } from "./model-call";
 import type { ArkResult } from "./providers/ark";
 import type { DB, EngineConfig } from "./types";

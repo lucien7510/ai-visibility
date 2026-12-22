@@ -1,7 +1,7 @@
 import { buildBrandOrder, selfTermsOf } from "./brands";
 import { cleanNote, deriveAliases, nextCompetitorId, withDerivedAliases } from "./competitors";
 import { mutate, readDb } from "./db";
-import { activeEngines, engineKey } from "./platforms";
+import { activeEngines, engineKey } from "./platform-keys";
 import { askArk } from "./providers/ark";
 import type { CompetitorSeed, DB } from "./types";
 

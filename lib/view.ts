@@ -331,6 +331,8 @@ export interface PlatformView {
   search: boolean;
   /** 是否已配置 API Key */
   configured: boolean;
+  /** Key 来源：项目 .env 文件 / 系统设置；未配置为 null */
+  keySource: "env" | "db" | null;
   keyMask: string;
   /** 是否正常参与了最近一轮采集（异常中止的平台为 false，不计入统计） */
   inRun: boolean;

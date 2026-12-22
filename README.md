@@ -70,11 +70,11 @@ npm run up
 至少配置一个平台的 Key 才能采集 / 生成。两种方式任选：
 
 1. **界面配置**：启动后进入「系统设置」逐个填写（保存在 `.data/db.json`）。
-2. **环境变量**：复制 `.env.example` 为 `.env` 填写，或直接导出环境变量。
+2. **项目 `.env` 文件**：复制 `.env.example` 为 `.env`（或 `.env.local`）填写。
 
 支持的环境变量：`ARK_API_KEY`（豆包/火山方舟）、`DEEPSEEK_API_KEY`、`MOONSHOT_API_KEY`（Kimi）、`HUNYUAN_API_KEY`（腾讯元宝）、`DASHSCOPE_API_KEY`（通义千问）、`QIANFAN_API_KEY`（文心/千帆）、`ZHIPU_API_KEY`、`SPARK_API_KEY`（讯飞星火）、`STEPFUN_API_KEY`、`MINIMAX_API_KEY`、`BAICHUAN_API_KEY`、`YI_API_KEY`、`OPENAI_API_KEY`（ChatGPT）、`GEMINI_API_KEY`（Gemini）、`XAI_API_KEY`（Grok）。
 
-> 环境变量优先于界面里填的值；Key 请勿提交到版本库。
+> 平台 Key 只从项目根目录 `.env` / `.env.local` 与界面保存的值读取，**不读取终端或系统环境变量**（避免本机 `~/.zshrc` 里其他项目遗留的同名 Key 被误判为已配置）。项目 `.env` 优先于界面里填的值：此时界面上会标注「来自 .env」，修改 `.env` 后自动生效，无需重启。Key 请勿提交到版本库。
 > 各平台的模型名 / 接入点 ID 可在「系统设置」里逐行修改（例如 OpenAI 侧代理或新模型发布后直接改模型名即可，无需改代码）。
 
 ## 数据与备份

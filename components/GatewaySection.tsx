@@ -148,8 +148,11 @@ export default function GatewaySection({
   const gw = draft ? GATEWAY_MAP[draft.gateway] : openId ? GATEWAY_MAP[openId] : null;
   const primary = gw ? platforms.find((p) => p.id === gw.primaryId) : undefined;
   const savedKeyMask = primary?.keyMask ?? "";
+  const keySource = primary?.keySource ?? null;
+  const keyFromEnv = keySource === "env";
   const hadSavedKey = !!savedKeyMask;
   const configuredNow = hadSavedKey || !!draft?.apiKey.trim();
+  const enabledNow = configuredNow && !!draft?.models.some((m) => m.enabled);
 
   const patchModel = (key: string, patch: Partial<DraftModel>) => {
     setDraft((d) =>
@@ -339,6 +342,9 @@ export default function GatewaySection({
             const primaryView = list.find((p) => p.id === g.primaryId);
             const configured = list.some((p) => p.configured);
             const enabledCount = list.filter((p) => p.configured && p.enabled).length;
+            const cardSource = primaryView?.keySource ?? null;
+            const statusLabel = configured ? (enabledCount > 0 ? "已配置" : "已停用") : "未配置";
+            const statusTone = configured ? (enabledCount > 0 ? "green" : "amber") : "gray";
             return (
               <button
                 key={g.id}
@@ -355,7 +361,7 @@ export default function GatewaySection({
                       <div className="text-[10px] text-sub truncate" title={g.protocol}>{g.protocol.split("（")[0]}</div>
                     </div>
                   </div>
-                  <Chip tone={configured ? "green" : "gray"}>{configured ? "已配置" : "未配置"}</Chip>
+                  <Chip tone={statusTone}>{statusLabel}</Chip>
                 </div>
 
                 <p className="text-[11px] text-sub mt-2.5 leading-relaxed">{g.desc}</p>
@@ -367,7 +373,7 @@ export default function GatewaySection({
                   <span className="text-brand group-hover:underline">点击配置 →</span>
                 </div>
                 <div className="mt-1.5 text-[10px] text-sub font-num truncate" title={primaryView?.keyMask ?? undefined}>
-                  {configured ? `Key：${primaryView?.keyMask ?? ""}` : g.searchNote}
+                  {configured ? `Key：${primaryView?.keyMask ?? ""}${cardSource === "env" ? "（.env）" : ""}` : g.searchNote}
                 </div>
               </button>
             );
@@ -397,7 +403,9 @@ export default function GatewaySection({
                 <div className="min-w-0">
                   <div className="text-[14px] font-medium text-ink flex items-center gap-2">
                     <span className="truncate">{gw.name}</span>
-                    <Chip tone={configuredNow ? "green" : "gray"}>{configuredNow ? "已配置" : "未配置"}</Chip>
+                    <Chip tone={configuredNow ? (enabledNow ? "green" : "amber") : "gray"}>
+                      {configuredNow ? (enabledNow ? "已配置" : "已停用") : "未配置"}
+                    </Chip>
                   </div>
                   <div className="text-[10.5px] text-sub mt-0.5 font-num truncate" title={gw.protocol}>{gw.protocol}</div>
                 </div>
@@ -420,13 +428,15 @@ export default function GatewaySection({
                 <div className="text-[11px] text-sub mb-1.5">API Key（仅保存在服务端，不回显明文）</div>
                 <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                   <input
-                    type="password"
-                    value={draft.apiKey}
+                    type={keyFromEnv ? "text" : "password"}
+                    value={keyFromEnv ? savedKeyMask : draft.apiKey}
                     onChange={(e) => changeApiKey(e.target.value)}
+                    disabled={keyFromEnv}
+                    title={keyFromEnv ? "Key 来自项目根目录 .env，如需更换请修改 .env 文件" : undefined}
                     placeholder={hadSavedKey ? `当前：${savedKeyMask}（留空则不修改）` : `粘贴${gw.name} API Key`}
-                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-line text-[13px] font-num outline-none focus:border-brand"
+                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-line text-[13px] font-num outline-none focus:border-brand disabled:bg-[#F8FAFC] disabled:text-sub"
                   />
-                  {hadSavedKey ? (
+                  {hadSavedKey && !keyFromEnv ? (
                     <button
                       type="button"
                       onClick={() => void clearKey()}
@@ -436,6 +446,9 @@ export default function GatewaySection({
                       {clearing ? "清除中…" : "清除 Key"}
                     </button>
                   ) : null}
+                  {keyFromEnv ? (
+                    <span className="text-[10px] text-[#B76E00] shrink-0">来自项目 .env</span>
+                  ) : null}
                 </div>
                 <div className="text-[10px] text-sub mt-1.5 leading-relaxed">
                   {gw.id === "ark"
@@ -443,6 +456,7 @@ export default function GatewaySection({
                     : gw.id === "bailian"
                       ? "在阿里云百炼控制台创建（DashScope API Key）。当前联网适配 Qwen 系列；百炼上托管的第三方模型（DeepSeek / GLM / Kimi 等）联网支持度以平台为准，如需官方口径建议使用各自官方 API 通道。"
                       : "在百度智能云千帆控制台创建。内置联网适配 ERNIE / 文心系列（web_search 参数，百度搜索）；第三方模型联网支持度以平台为准。"}
+                  {" "}Key 只读取项目根目录 .env / .env.local 与界面保存的值，不读取终端或系统环境变量；项目 .env 中已填写时优先使用 .env（此处不可改，请编辑 .env）。
                 </div>
               </div>
 

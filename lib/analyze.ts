@@ -29,7 +29,8 @@ import type {
 import { BRAND_BIND_ID, isQuestionEditLocked, sortQuestionsByDirection } from "./questions";
 import { deriveAliases } from "./competitors";
 import { buildBrandOrder, firstIndexOf, selfTermsOf } from "./brands";
-import { deriveShort, enabledEngines, engineKey, GATEWAY_MAP, gatewayOf, maskKey, PLATFORM_MAP, vendorOf } from "./platforms";
+import { deriveShort, GATEWAY_MAP, gatewayOf, maskKey, PLATFORM_MAP, vendorOf } from "./platforms";
+import { enabledEngines, engineKey, engineKeySource } from "./platform-keys";
 import { brandFactTerms, rebuildSourcesFromAnswers, resolveSourceOwnership, competitorOfficialSiteEvidence } from "./sources";
 
 const hit = (text: string, key: string) => text.toLowerCase().includes(key.toLowerCase());
@@ -1453,6 +1454,7 @@ export function buildState(dbRaw: DB, requestedRunId?: string | null): StateView
       baseUrl: eng.baseUrl || def?.baseUrl || gatewayBaseUrl(eng) || normalizeBaseUrl(db.settings.arkBaseUrl),
       search: eng.search,
       configured,
+      keySource: engineKeySource(db, eng),
       keyMask: maskKey(key),
       inRun,
       error,

@@ -6,10 +6,10 @@ import {
   GATEWAY_MAP,
   gatewayOf,
   nextGatewayEngineId,
-  normalizeEngineEnabled,
   normalizeModelId,
   type GatewayId,
 } from "@/lib/platforms";
+import { isGatewayConfigured, normalizeEngineEnabled } from "@/lib/platform-keys";
 import type { EngineConfig } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -126,10 +126,7 @@ export async function POST(req: Request) {
       }
 
       // 4) 启用状态：未配置 Key 全部关闭；已配置按本次提交的开关 + 跨接入方式互斥执行
-      const configured =
-        gw.id === "ark"
-          ? !!(process.env.ARK_API_KEY || d.settings.arkApiKey)
-          : !!(process.env[gw.envKey] || d.settings.platformKeys?.[gw.credentialId]);
+      const configured = isGatewayConfigured(d, gw.id);
 
       if (!configured) {
         for (const e of gatewayEngines()) e.enabled = false;

@@ -402,23 +402,6 @@ export function deriveShort(name: string): string {
   return s.slice(0, 10) || "方舟";
 }
 
-/** 读取某平台可用的 API Key：环境变量优先，其次系统设置；多模型平台下的模型共用平台 Key */
-export function engineKey(db: DB, engine: EngineConfig | string): string {
-  const e = typeof engine === "string" ? db.engines.find((x) => x.id === engine) : engine;
-  if (!e) return "";
-  const gw = gatewayOf(e);
-  if (gw === "ark") return (process.env.ARK_API_KEY || db.settings.arkApiKey || "").trim();
-  if (gw === "bailian") return (process.env.DASHSCOPE_API_KEY || db.settings.platformKeys?.qwen || "").trim();
-  if (gw === "qianfan") return (process.env.QIANFAN_API_KEY || db.settings.platformKeys?.wenxin || "").trim();
-  const def = PLATFORM_MAP[e.id];
-  const env = def ? process.env[def.envKey] : undefined;
-  return (env || db.settings.platformKeys?.[e.id] || "").trim();
-}
-
-export function isEngineConfigured(db: DB, engine: EngineConfig | string): boolean {
-  return !!engineKey(db, engine);
-}
-
 /* ------------------------------------------------------------------ *
  * 同平台去重（跨接入方式）
  * 同一个模型平台可能同时存在两条接入通道：官方 API（openai 兼容）与火山方舟托管
@@ -465,7 +448,7 @@ export const VENDOR_NAMES: Record<string, string> = {
 };
 
 /** 规范排序：按平台目录顺序，未知 vendor 排最后 */
-const VENDOR_ORDER = [
+export const VENDOR_ORDER = [
   "doubao",
   "deepseek",
   "kimi",
@@ -526,57 +509,7 @@ export function enableEngineWithExclusion(
   }
 }
 
-/**
- * 生效引擎兜底：若历史数据里仍有互相冲突的多条启用，按
- * 已配置 Key > 参与最近一轮采集 > 官方 API > 原顺序 贪心保留，冲突的跳过。
- * 返回值只含「启用且生效」的引擎，顺序按平台目录（自定义排后）。
- */
-export function enabledEngines(db: DB): EngineConfig[] {
-  const lastRun = [...db.runs].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0];
-  const lastIds = new Set<string>(lastRun ? lastRun.engineIds ?? [lastRun.engineId] : []);
-  const originalIndex = new Map(db.engines.map((e, i) => [e.id, i] as const));
-  const score = (e: EngineConfig) =>
-    (isEngineConfigured(db, e) ? 4 : 0) + (lastIds.has(e.id) ? 2 : 0) + (e.provider !== "ark" ? 1 : 0);
-  const candidates = db.engines
-    .filter((e) => e.enabled !== false && isEngineConfigured(db, e))
-    .sort((a, b) => score(b) - score(a) || (originalIndex.get(a.id) ?? 0) - (originalIndex.get(b.id) ?? 0));
-  const picked: EngineConfig[] = [];
-  for (const e of candidates) {
-    if (picked.some((x) => enginesConflict(x, e))) continue;
-    picked.push(e);
-  }
-  picked.sort((a, b) => {
-    const va = VENDOR_ORDER.indexOf(vendorOf(a));
-    const vb = VENDOR_ORDER.indexOf(vendorOf(b));
-    const oa = va >= 0 ? va : 1000 + (originalIndex.get(a.id) ?? 0);
-    const ob = vb >= 0 ? vb : 1000 + (originalIndex.get(b.id) ?? 0);
-    return oa - ob || (originalIndex.get(a.id) ?? 0) - (originalIndex.get(b.id) ?? 0);
-  });
-  return picked;
-}
-
 export function maskKey(key: string): string {
   if (!key) return "";
   return `${key.slice(0, 6)}${"*".repeat(Math.max(4, key.length - 10))}${key.slice(-4)}`;
-}
-
-/** 参与采集的引擎：启用（同平台互斥后生效）且已配置 API Key */
-export function activeEngines(db: DB): EngineConfig[] {
-  return enabledEngines(db).filter((e) => isEngineConfigured(db, e));
-}
-
-/**
- * 启用状态归一化：
- * - 未配置 API Key 的平台自动关闭启用（配置后由保存接口自动打开）；
- * - 已配置平台允许手动关闭，保持关闭不回弹；
- * - 同平台多条启用时按互斥规则只保留一条生效。
- */
-export function normalizeEngineEnabled(db: DB): void {
-  for (const e of db.engines) {
-    if (!isEngineConfigured(db, e)) e.enabled = false;
-  }
-  const keep = new Set(enabledEngines(db).map((e) => e.id));
-  for (const e of db.engines) {
-    if (e.enabled !== false && !keep.has(e.id)) e.enabled = false;
-  }
 }

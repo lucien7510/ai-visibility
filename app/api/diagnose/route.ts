@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { engineKey } from "@/lib/platform-keys";
 import { mutate, readDb } from "@/lib/db";
 import { runSiteAudit } from "@/lib/sitecheck";
 import { startRun } from "@/lib/collect";
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
 
   try {
     const db = await readDb();
-    const key = process.env.ARK_API_KEY || db.settings.arkApiKey || "";
+    const key = engineKey(db, "ark-doubao");
     if (!key) {
       return NextResponse.json({ ok: false, error: "缺少 ARK_API_KEY，请先到「系统设置」填写" }, { status: 400 });
     }

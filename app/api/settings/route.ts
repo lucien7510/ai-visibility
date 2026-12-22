@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mutate } from "@/lib/db";
-import { enableEngineWithExclusion, enginesConflict, isEngineConfigured, normalizeEngineEnabled } from "@/lib/platforms";
+import { enableEngineWithExclusion, enginesConflict } from "@/lib/platforms";
+import { isEngineConfigured, normalizeEngineEnabled } from "@/lib/platform-keys";
 import type { DB, EngineConfig } from "@/lib/types";
 
 export const dynamic = "force-dynamic";

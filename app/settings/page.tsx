@@ -261,10 +261,12 @@ export default function SettingsPage() {
                               type="password"
                               value={platKeys[p.id] ?? ""}
                               onChange={(e) => setPlatKeys({ ...platKeys, [p.id]: e.target.value })}
-                              placeholder={p.configured ? `当前：${p.keyMask}（留空不改）` : "粘贴 API Key"}
-                              className="flex-1 h-8 px-2.5 rounded-lg border border-line text-[12px] font-num outline-none focus:border-brand"
+                              disabled={p.keySource === "env"}
+                              title={p.keySource === "env" ? "Key 来自项目根目录 .env，如需更换请修改 .env 文件" : undefined}
+                              placeholder={p.configured ? `当前：${p.keyMask}${p.keySource === "env" ? "（来自 .env）" : ""}（留空不改）` : "粘贴 API Key"}
+                              className="flex-1 h-8 px-2.5 rounded-lg border border-line text-[12px] font-num outline-none focus:border-brand disabled:bg-[#F8FAFC] disabled:text-sub"
                             />
-                            {p.configured ? (
+                            {p.configured && p.keySource !== "env" ? (
                               <button
                                 type="button"
                                 onClick={() => void clearPlatformKey(p.id)}
@@ -276,7 +278,9 @@ export default function SettingsPage() {
                           </div>
                         </Td>
                         <Td>
-                          <Chip tone={p.configured ? "green" : "gray"}>{p.configured ? "已配置" : "未配置"}</Chip>
+                          <Chip tone={p.configured ? (p.enabled !== false ? "green" : "amber") : "gray"}>
+                            {p.configured ? (p.enabled !== false ? "已配置" : "已停用") : "未配置"}
+                          </Chip>
                         </Td>
                         <Td>
                           <button

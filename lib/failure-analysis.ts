@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { classifyFatalError } from "./errors";
-import { isEngineConfigured } from "./platforms";
+import { isEngineConfigured } from "./platform-keys";
 import type { DB, EngineConfig, Run } from "./types";
 
 export type FailureCategory = "quota" | "auth" | "model" | "endpoint" | "config" | "transient" | "unknown";

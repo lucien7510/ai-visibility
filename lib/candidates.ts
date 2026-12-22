@@ -1,7 +1,7 @@
 import { buildBrandOrder, selfTermsOf } from "./brands";
 import { cleanNote, deriveAliases, nextCompetitorId, withDerivedAliases } from "./competitors";
 import { mutate, readDb } from "./db";
-import { activeEngines } from "./platforms";
+import { activeEngines, engineKey } from "./platform-keys";
 import { askArk } from "./providers/ark";
 import { BRAND_BIND_ID } from "./questions";
 import type { Answer, CompetitorCandidate, CompetitorSeed, DB, QuestionSeed } from "./types";
@@ -342,7 +342,7 @@ async function askProductLlm(db: DB, productId: string, productName: string, ans
   const blocks = buildBlocks(questions, answers, db.engines);
   if (!blocks.length) return base;
 
-  const key = process.env.ARK_API_KEY || db.settings.arkApiKey || "";
+  const key = engineKey(db, "ark-doubao");
   if (!key) return { ...base, error: "尚未配置火山方舟 API Key" };
   const arkEnabled = db.engines.filter((e) => e.enabled !== false && e.provider === "ark");
   const engine = activeEngines(db).find((e) => e.provider === "ark") ?? arkEnabled[0] ?? db.engines.find((e) => e.provider === "ark");
