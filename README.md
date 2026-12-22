@@ -36,6 +36,35 @@ npm run up
 
 会自动完成：检查 Node 版本 → 安装依赖 → 首次（或代码有更新后）构建 → 选择可用端口（默认 3110，被占用自动顺延）→ 启动服务并打开浏览器。
 
+## 支持的 AI 平台（可见度诊断）
+
+默认内置 **15 个 AI 平台**，在「系统设置」里填写 API Key 即接入，诊断时会逐题询问全部已配置且启用的平台：
+
+| 类别 | 平台 | 环境变量 | 联网搜索方式 | 默认模型 |
+|---|---|---|---|---|
+| 国内 | 豆包（火山方舟） | `ARK_API_KEY` | 方舟 `web_search`（豆包搜索） | `doubao-seed-2-1-pro-260915` |
+| 国内 | DeepSeek | `DEEPSEEK_API_KEY` | `deepseek_web_search`（自研搜索） | `deepseek-flash` |
+| 国内 | Kimi（月之暗面） | `MOONSHOT_API_KEY` | `$web_search` 官方工具（服务端检索） | `kimi-k2.6` |
+| 国内 | 腾讯元宝（混元） | `HUNYUAN_API_KEY` | 搜索增强 `EnableEnhancement` | `hunyuan-turbos-latest` |
+| 国内 | 通义千问 | `DASHSCOPE_API_KEY` | DashScope `enable_search`（夸克） | `qwen-plus` |
+| 国内 | 文心一言 | `QIANFAN_API_KEY` | 千帆 `web_search`（百度搜索） | `ernie-5.1` |
+| 国内 | 智谱清言（GLM） | `ZHIPU_API_KEY` | `web_search` 工具（自研聚合） | `glm-5.4` |
+| 国内 | 讯飞星火 | `SPARK_API_KEY` | 无内置联网 | `generalv3.5` |
+| 国内 | 阶跃星辰（跃问） | `STEPFUN_API_KEY` | 无内置联网 | `step-3.5-flash` |
+| 国内 | MiniMax（海螺） | `MINIMAX_API_KEY` | 无内置联网 | `MiniMax-M4` |
+| 国内 | 百川智能（百小应） | `BAICHUAN_API_KEY` | 无内置联网 | `Baichuan4-Turbo` |
+| 国内 | 零一万物（万知） | `YI_API_KEY` | 无内置联网 | `yi-lightning` |
+| 国外 | ChatGPT（OpenAI） | `OPENAI_API_KEY` | Responses API + `web_search` | `gpt-6.3-astra` |
+| 国外 | Gemini（Google） | `GEMINI_API_KEY` | `generateContent` + `google_search` grounding | `gemini-4-hydrogen` |
+| 国外 | Grok（xAI） | `XAI_API_KEY` | Responses API + `web_search`（Live Search） | `grok-4.7` |
+
+说明：
+
+- **多模型平台**：火山方舟、阿里云百炼、百度千帆支持同一把 Key 下挂载多个模型（如豆包 Pro / Lite、qwen-plus / max、文心 4.5 / 5.1），可在「系统设置」中追加或切换。
+- **无内置联网的平台**（星火、阶跃、MiniMax、百川、零一万物）仅基于模型自身知识回答，采集结果不含实时搜索引用，可结合自身需求决定是否启用。
+- 同一模型平台在「官方 API」与「方舟托管」同时配置时只保留一条生效通道，避免重复统计。
+- 各平台默认模型仅作开箱示例，模型名可在「系统设置」里逐行修改，平台侧发布新模型后无需改代码。
+
 ## 配置模型 API Key
 
 至少配置一个平台的 Key 才能采集 / 生成。两种方式任选：
