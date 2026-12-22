@@ -393,20 +393,28 @@ function AssetUpload({
   );
 }
 
-const MEDIA_LABELS: Record<MediaKind, string> = { image: "图片", brochure: "画册/资料", video: "视频" };
+const MEDIA_LABELS: Record<MediaKind, string> = { image: "图片", brochure: "画册 / 资料", video: "视频" };
+const MEDIA_KINDS: MediaKind[] = ["image", "brochure", "video"];
+const MEDIA_CATEGORY_HINT: Record<MediaKind, string> = {
+  image: "产品图 / 资质证书",
+  brochure: "产品彩页 / 资质证书",
+  video: "宣传视频 / 操作演示",
+};
 
 /**
  * 品牌宣传资料：图片 / 画册 / 视频，支持自定义分类。
- * 每次增改删后立即 PUT 保存 brand.assets（整表提交），不依赖基础信息弹窗。
+ * 按类型分页展示（选图片只看图片、选视频只看视频），下方展示区固定高度、框内滚动。
+ * 每次增改删后立即 POST 保存 brand.assets（整表提交），不依赖基础信息弹窗。
  */
 function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (next: BrandAsset[]) => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<MediaKind>("image");
+  const [kind, setKind] = useState<MediaKind>(() => MEDIA_KINDS.find((k) => assets.some((a) => a.kind === k)) ?? "image");
   const [category, setCategory] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const lim = UPLOAD_LIMITS[kind];
+  const items = assets.filter((a) => a.kind === kind);
 
   /** 提交整份 assets 到后端 */
   const persist = async (next: BrandAsset[]) => {
@@ -433,6 +441,8 @@ function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (
     e.target.value = "";
     if (!files.length) return;
     setErr(null);
+    const pickedKind = kind;
+    const pickedLabel = MEDIA_LABELS[pickedKind];
     const valid: File[] = [];
     for (const f of files) {
       if (!lim.accept.includes(extOf(f.name))) {
@@ -456,7 +466,7 @@ function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (
       for (const f of valid) {
         const fd = new FormData();
         fd.append("file", f);
-        fd.append("kind", kind);
+        fd.append("kind", pickedKind);
         fd.append("category", category.trim());
         const res = await fetch("/api/kb/upload", { method: "POST", body: fd });
         const data = await res.json();
@@ -468,7 +478,7 @@ function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (
       }
       await persist(next);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "上传失败");
+      setErr(e instanceof Error ? e.message : `${pickedLabel}上传失败`);
     } finally {
       setBusy(false);
     }
@@ -477,93 +487,124 @@ function BrandMediaPanel({ assets, onSaved }: { assets: BrandAsset[]; onSaved: (
   const updateAsset = (id: string, patch: Partial<BrandAsset>) => persist(assets.map((a) => (a.id === id ? { ...a, ...patch } : a)));
   const removeAsset = (id: string) => persist(assets.filter((a) => a.id !== id));
 
-  // 按分类分组（空分类归入「未分类」），组内保持原顺序
-  const groups: { name: string; items: BrandAsset[] }[] = [];
-  const idx = new Map<string, number>();
-  for (const a of assets) {
-    const key = a.category?.trim() || "未分类";
-    if (!idx.has(key)) {
-      idx.set(key, groups.length);
-      groups.push({ name: key, items: [] });
-    }
-    groups[idx.get(key)!].items.push(a);
-  }
-
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <select value={kind} onChange={(e) => setKind(e.target.value as MediaKind)} className="inp h-8 w-auto text-[12px]">
-          <option value="image">图片</option>
-          <option value="brochure">画册 / 资料</option>
-          <option value="video">视频</option>
-        </select>
-        <input
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder="分类（选填），如 产品图 / 资质证书 / 宣传视频"
-          className="inp h-8 text-[12px] flex-1 min-w-[180px]"
-        />
-        <input ref={ref} type="file" accept={lim.accept.join(",")} multiple className="hidden" onChange={(e) => void onPick(e)} />
-        <button type="button" onClick={() => ref.current?.click()} disabled={busy || saving} className="btn-primary h-8 text-[12px] disabled:opacity-60">
-          {busy ? "上传中…" : `+ 上传${MEDIA_LABELS[kind]}`}
-        </button>
-        <span className="text-[10px] text-[#94A3B8] w-full">
-          {lim.accept.join(" / ")}，单个 ≤ {lim.maxLabel}；分类会在上传时写入，之后可逐条修改
+      {/* 类型分页：选哪个类型，上传入口与下方列表都只针对该类型 */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="inline-flex rounded-lg border border-line bg-[#F8FAFC] p-0.5" role="tablist" aria-label="宣传资料类型">
+          {MEDIA_KINDS.map((k) => {
+            const n = assets.filter((a) => a.kind === k).length;
+            const active = k === kind;
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setKind(k);
+                  setErr(null);
+                }}
+                className={`h-7 px-2.5 rounded-md text-[12px] transition-colors ${
+                  active ? "bg-white text-ink font-medium shadow-sm" : "text-sub hover:text-ink"
+                }`}
+              >
+                {MEDIA_LABELS[k]}
+                <span className="ml-1 text-[11px] text-[#94A3B8] font-num">{n}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-[10px] text-[#94A3B8]">
+          {lim.accept.join(" / ")}，单个 ≤ {lim.maxLabel}
         </span>
       </div>
 
-      {saving ? <div className="text-[11px] text-brand mb-2">保存中…</div> : null}
-      {err ? <div className="text-[11px] text-rise mb-2 leading-snug">{err}</div> : null}
+      <div className="flex items-center gap-2 mt-2">
+        <input
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          placeholder={`分类（选填），如 ${MEDIA_CATEGORY_HINT[kind]}`}
+          className="inp h-8 text-[12px] flex-1 min-w-[180px]"
+        />
+        <input ref={ref} type="file" accept={lim.accept.join(",")} multiple className="hidden" onChange={(e) => void onPick(e)} />
+        <button
+          type="button"
+          onClick={() => ref.current?.click()}
+          disabled={busy || saving}
+          className="btn-primary h-8 text-[12px] shrink-0 disabled:opacity-60"
+        >
+          {busy ? "上传中…" : `+ 上传${MEDIA_LABELS[kind]}`}
+        </button>
+      </div>
 
-      {groups.length ? (
-        <div className="space-y-3">
-          {groups.map((g) => (
-            <div key={g.name}>
-              <div className="text-[11px] font-medium text-sub mb-1.5">
-                {g.name} <span className="text-[#94A3B8]">（{g.items.length}）</span>
-              </div>
-              <div className="space-y-1.5">
-                {g.items.map((a) => (
-                  <div key={a.id} className="flex items-center gap-2 rounded-lg border border-line bg-[#FCFDFE] px-2.5 py-1.5">
-                    <span className="chip bg-canvas text-sub border border-line shrink-0">{MEDIA_LABELS[a.kind]}</span>
+      {/* 固定一行提示：保存状态 / 报错，避免信息出现时撑高整张卡片 */}
+      <div className="h-5 mt-1 flex items-center min-w-0 text-[11px] leading-none">
+        {err ? (
+          <span className="text-rise truncate" title={err}>{err}</span>
+        ) : saving ? (
+          <span className="text-brand">保存中…</span>
+        ) : (
+          <span className="text-[#94A3B8]">分类在上传时写入，之后可在卡片底部修改；当前仅展示「{MEDIA_LABELS[kind]}」</span>
+        )}
+      </div>
+
+      {/* 固定高度展示区：只展示当前类型的资料，数量超出时在框内滚动 */}
+      <div className="h-[304px] overflow-y-auto scroll-thin rounded-xl border border-line bg-[#F8FAFC] p-2">
+        {items.length ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+            {items.map((a) => {
+              const ext = extOf(a.name).replace(".", "").toUpperCase() || MEDIA_LABELS[a.kind];
+              return (
+                <div key={a.id} className="rounded-lg border border-line bg-white p-1.5 flex flex-col min-w-0">
+                  <a
+                    href={a.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`打开 ${a.name}`}
+                    className="relative block h-[76px] overflow-hidden rounded-md border border-line bg-white"
+                  >
                     {a.kind === "image" ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={a.url} alt={a.name} className="w-9 h-9 rounded object-cover border border-line shrink-0" />
+                      <img src={a.url} alt={a.name} className="w-full h-full object-contain" />
                     ) : a.kind === "video" ? (
-                      <video src={a.url} className="w-12 h-9 rounded border border-line shrink-0" muted preload="metadata" />
+                      <video src={a.url} muted preload="metadata" className="w-full h-full object-contain bg-black" />
                     ) : (
-                      <span className="w-9 h-9 rounded border border-line bg-white flex items-center justify-center text-[13px] text-sub shrink-0">📄</span>
+                      <span className="w-full h-full flex flex-col items-center justify-center gap-1 text-sub bg-[#F8FAFC]">
+                        <span className="text-[18px] leading-none">📄</span>
+                        <span className="text-[10px] font-num tracking-wide">{ext}</span>
+                      </span>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <a href={a.url} target="_blank" rel="noreferrer" className="text-[12px] text-brand hover:underline block truncate" title={a.name}>
-                        {a.name}
-                      </a>
-                      <div className="text-[10px] text-[#94A3B8]">{fmtBytes(a.size)}</div>
-                    </div>
+                    <span className="absolute top-1 left-1 rounded bg-[#0F172A]/65 px-1 py-0.5 text-[9px] leading-none text-white">{ext}</span>
+                    <span className="absolute bottom-1 right-1 rounded bg-[#0F172A]/55 px-1 py-0.5 text-[9px] leading-none text-white font-num">{fmtBytes(a.size)}</span>
+                  </a>
+                  <div className="mt-1 text-[11px] text-ink truncate" title={a.name}>{a.name}</div>
+                  <div className="flex items-center gap-1 mt-1">
                     <input
                       key={`${a.id}-${a.category ?? ""}`}
                       defaultValue={a.category ?? ""}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
-                        if (v !== (a.category ?? "")) updateAsset(a.id, { category: v });
+                        if (v !== (a.category ?? "")) void updateAsset(a.id, { category: v });
                       }}
                       placeholder="分类"
-                      className="inp h-7 w-28 text-[11px]"
+                      className="inp h-6 px-1.5 text-[10px] flex-1 min-w-0"
                     />
-                    <button type="button" onClick={() => removeAsset(a.id)} className="text-[11px] text-rise hover:underline shrink-0">
+                    <button type="button" onClick={() => void removeAsset(a.id)} title="删除这个资料" className="text-[10px] text-rise hover:underline shrink-0">
                       删除
                     </button>
                   </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="text-[12px] text-[#B0B8C4] border border-dashed border-line rounded-lg px-3 py-4 text-center">
-          暂无品牌宣传资料，选择类型、填写分类后可上传图片 / 画册 / 视频
-        </div>
-      )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center gap-1 text-center px-4">
+            <div className="text-[12px] text-[#94A3B8]">还没有{MEDIA_LABELS[kind]}</div>
+            <div className="text-[11px] text-[#B0B8C4]">填写分类后点「+ 上传{MEDIA_LABELS[kind]}」，只在「{MEDIA_LABELS[kind]}」页展示</div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
