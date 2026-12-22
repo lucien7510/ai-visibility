@@ -15,6 +15,8 @@ export interface ArticleGenerateInput {
   questionIds?: string[];
   /** 图片引用：由前端提供文件名 + 用户填写的说明 */
   images?: { name: string; note?: string }[];
+  /** 视频引用：由前端提供文件名 + 用户填写的说明 */
+  videos?: { name: string; note?: string }[];
   /** 指定引擎 id；空则自动选第一个已配置且启用的引擎 */
   engineId?: string;
   /** 文章主题 / 补充要求（可选） */
@@ -80,12 +82,37 @@ function buildQuestions(db: DB, questionIds: string[]): string {
   return lines.join("\n");
 }
 
-function buildImages(images: { name: string; note?: string }[]): string {
-  if (!images?.length) return "";
+type MediaInput = { name: string; note?: string };
+
+/** 前端选中的素材 + 知识库素材合并去重（同名以选中项为准，补齐说明） */
+function mergeMedia(picked: MediaInput[] | undefined, auto: { name: string; note?: string }[]): MediaInput[] {
+  const map = new Map<string, MediaInput>();
+  for (const m of picked ?? []) {
+    if (m?.name && !map.has(m.name)) map.set(m.name, { name: m.name, note: m.note });
+  }
+  for (const m of auto) {
+    if (!m.name) continue;
+    const exist = map.get(m.name);
+    if (!exist) map.set(m.name, m);
+    else if (!exist.note && m.note) map.set(m.name, { name: exist.name, note: m.note });
+  }
+  return Array.from(map.values());
+}
+
+function buildImages(images: MediaInput[]): string {
+  if (!images.length) return "";
   const lines = ["\n【可用配图（在文章中以「配图建议：文件名」标注位置）】"];
   for (const img of images) {
-    if (!img.name) continue;
     lines.push(`- ${img.name}${img.note ? `：${img.note}` : ""}`);
+  }
+  return lines.join("\n");
+}
+
+function buildVideos(videos: MediaInput[]): string {
+  if (!videos.length) return "";
+  const lines = ["\n【可用视频（在文章中单独一行以「视频建议：文件名」标注插入位置）】"];
+  for (const v of videos) {
+    lines.push(`- ${v.name}${v.note ? `：${v.note}` : ""}`);
   }
   return lines.join("\n");
 }
@@ -93,13 +120,17 @@ function buildImages(images: { name: string; note?: string }[]): string {
 /** 组装完整提示词：系统约束在前，知识库居中，生成要求收尾 */
 export function buildArticlePrompt(db: DB, input: ArticleGenerateInput): string {
   const system = (input.systemPrompt ?? "").trim() || DEFAULT_ARTICLE_SYSTEM_PROMPT;
-  // 配图来源：前端选中的产品图片 + 品牌宣传资料里的图片（自动纳入）
-  const allImages: { name: string; note?: string }[] = [...(input.images ?? [])];
+  // 素材来源：前端选中的产品图片 / 视频 + 品牌宣传资料里的图片 / 视频（自动纳入）
+  const autoImages: MediaInput[] = [];
+  const autoVideos: MediaInput[] = [];
   for (const a of db.brand.assets ?? []) {
-    if (a.kind === "image" && a.name) {
-      allImages.push({ name: a.name, note: a.category ? `品牌资料·${a.category}` : "品牌资料" });
-    }
+    if (!a.name) continue;
+    const note = a.category ? `品牌资料·${a.category}` : "品牌资料";
+    if (a.kind === "image") autoImages.push({ name: a.name, note });
+    else if (a.kind === "video") autoVideos.push({ name: a.name, note });
   }
+  const allImages = mergeMedia(input.images, autoImages);
+  const allVideos = mergeMedia(input.videos, autoVideos);
   const parts: string[] = [
     system,
     "",
@@ -108,6 +139,7 @@ export function buildArticlePrompt(db: DB, input: ArticleGenerateInput): string 
     buildKnowledge(db, input.productIds ?? []),
     buildQuestions(db, input.questionIds ?? []),
     buildImages(allImages),
+    buildVideos(allVideos),
   ];
   if (input.topic?.trim()) parts.push(`\n【本次主题 / 补充要求】\n${input.topic.trim()}`);
   parts.push(
@@ -116,7 +148,8 @@ export function buildArticlePrompt(db: DB, input: ArticleGenerateInput): string 
     "2. 知识库未提供的信息不要写；如某方面信息缺失，可省略该段，不要臆测补全。",
     "3. 语言专业、客观，避免绝对化用语和夸大承诺。",
     "4. 使用 Markdown 格式，包含标题、小标题与段落；按需在合适位置插入「配图建议：文件名」。",
-    "5. 篇幅 800–1500 字。"
+    "5. 如使用了视频，在合适位置单独一行写「视频建议：文件名」标注插入位置，用于展示产品演示、操作过程或场景实拍；没有提供的视频不要编造。",
+    "6. 篇幅 800–1500 字。"
   );
   return parts.join("\n");
 }

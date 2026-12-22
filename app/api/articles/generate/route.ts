@@ -17,6 +17,9 @@ export async function POST(req: Request) {
       images: Array.isArray(body.images)
         ? body.images.filter((x) => x && typeof x.name === "string").map((x) => ({ name: x.name, note: x.note }))
         : [],
+      videos: Array.isArray(body.videos)
+        ? body.videos.filter((x) => x && typeof x.name === "string").map((x) => ({ name: x.name, note: x.note }))
+        : [],
       engineId: typeof body.engineId === "string" ? body.engineId : undefined,
       topic: typeof body.topic === "string" ? body.topic : undefined,
     });
