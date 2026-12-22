@@ -60,7 +60,7 @@ export const BRAND_FIELDS: BrandFieldDef[] = [
   { key: "aliases", label: "品牌别名", required: false, hint: "AI 或用户可能使用的叫法，多个用逗号分隔", kind: "list" },
   { key: "site", label: "官网", required: true, hint: "官网域名或完整 URL", kind: "text" },
   { key: "founded", label: "成立时间", required: true, hint: "YYYY 或 YYYY-MM，如 2015 或 2015-09", kind: "text" },
-  { key: "industry", label: "所属行业", required: true, hint: "如 医疗器械 · 医用温控与气道清理", kind: "text" },
+  { key: "industry", label: "所属行业", required: true, hint: "如 企业服务 · 项目管理", kind: "text" },
   { key: "region", label: "所在地区", required: true, hint: "省 · 市，如 广东 · 深圳", kind: "text" },
   { key: "intro", label: "一句话介绍", required: true, hint: "60 字以内，说清「做什么、给谁用」", kind: "long" },
   { key: "description", label: "品牌详细介绍", required: false, hint: "完整品牌故事、主营业务、发展历程等", kind: "long" },

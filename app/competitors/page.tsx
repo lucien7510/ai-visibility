@@ -908,7 +908,7 @@ export default function CompetitorsPage() {
                       <SectionCard
                         className="h-full flex flex-col overflow-hidden"
                         title="信源覆盖差异"
-                        sub={`按信源自身证据归属，仅统计「${group.productName}」相关回答：信源标题 / 链接 / 域名直接包含本品牌或竞品名称、别名、型号才记 ✓（本品牌官网只归本品牌，竞品官网只归对应竞品）；仅本品牌的中标 / 采购 / 合同记录在标题不含品牌时，可结合引用回答中同一句出现标题里的医院 / 机构名与本品牌词来判定；竞品仅认信源自身的标题 / 链接 / 域名证据，通用文章、数据平台、检索页等不会因回答里提到多个品牌而被连带勾选；表格较长时可在卡片内下滑查看`}
+                        sub={`按信源自身证据归属，仅统计「${group.productName}」相关回答：信源标题 / 链接 / 域名直接包含本品牌或竞品名称、别名、型号才记 ✓（本品牌官网只归本品牌，竞品官网只归对应竞品）；仅本品牌的中标 / 采购 / 合同记录在标题不含品牌时，可结合引用回答中同一句出现标题里的机构 / 客户名与本品牌词来判定；竞品仅认信源自身的标题 / 链接 / 域名证据，通用文章、数据平台、检索页等不会因回答里提到多个品牌而被连带勾选；表格较长时可在卡片内下滑查看`}
                         right={<Chip tone="red">{coverage.filter((c) => !c.self && Object.keys(c.comp).length === 1).length} 个竞品独占站点</Chip>}
                         bodyClass="p-0 overflow-x-auto xl:flex-1 xl:min-h-0 xl:overflow-auto scroll-thin"
                       >
@@ -948,7 +948,7 @@ export default function CompetitorsPage() {
                         )}
                         {coverage.length > 0 ? (
                           <div className="px-4 py-2.5 border-t border-line text-[10px] text-sub leading-relaxed">
-                            ✓ 表示「信源自身包含该品牌信息」：信源标题 / 链接 / 域名出现本品牌或竞品名称、别名、型号；本品牌官网只计本品牌，竞品官网只计该竞品；仅本品牌的中标 / 采购记录在标题不含品牌时，可结合回答同一句里的医院 / 机构名与本品牌词判定。没有上述证据的通用页面不会因同一条回答提到多个品牌而被连带记入。
+                            ✓ 表示「信源自身包含该品牌信息」：信源标题 / 链接 / 域名出现本品牌或竞品名称、别名、型号；本品牌官网只计本品牌，竞品官网只计该竞品；仅本品牌的中标 / 采购记录在标题不含品牌时，可结合回答同一句里的机构 / 客户名与本品牌词判定。没有上述证据的通用页面不会因同一条回答提到多个品牌而被连带记入。
                           </div>
                         ) : null}
                       </SectionCard>
@@ -1025,7 +1025,7 @@ export default function CompetitorsPage() {
                   rows={5}
                   maxLength={1000}
                   value={form.note}
-                  placeholder={"可填写定位、主打产品线、价格带、渠道、优劣势等，便于后续竞品分析，例如：\n- 定位：ICU 温控与排痰整体方案\n- 主打：亚低温治疗仪、医用控温毯\n- 优势：品牌知名度高、渠道覆盖广"}
+                  placeholder={"可填写定位、主打产品线、价格带、渠道、优劣势等，便于后续竞品分析，例如：\n- 定位：面向中小企业的项目管理 SaaS\n- 主打：任务协作、进度跟踪\n- 优势：品牌知名度高、渠道覆盖广"}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
                 />
                 <div className="text-[11px] text-sub mt-1">{form.note.length}/1000 字</div>

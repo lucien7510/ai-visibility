@@ -19,7 +19,7 @@ export default function ProductsPage() {
     <div>
       <PageHeader
         title="产品与参数"
-        desc="产品页的结构化参数，是 AI 回答「控温精度多少」「有哪些型号」这类问题的唯一可靠来源。参数缺失会直接体现为品牌层错答；需要修改请回到品牌知识库编辑。"
+        desc="产品页的结构化参数，是 AI 回答「核心参数是多少」「有哪些型号」这类问题的唯一可靠来源。参数缺失会直接体现为品牌层错答；需要修改请回到品牌知识库编辑。"
         actions={
           <>
             <Link href="/brand?tab=products" className="btn-ghost h-8">

@@ -335,7 +335,7 @@ export default function ArticlesPage() {
                   className="inp-area h-[150px] resize-none overflow-y-auto"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  placeholder="如：面向医院采购负责人，突出温控精度与售后响应"
+                  placeholder="如：面向企业采购负责人，突出性价比与售后响应"
                 />
               </div>
               <div>

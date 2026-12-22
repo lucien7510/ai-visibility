@@ -730,7 +730,7 @@ export default function QuestionsPage() {
                         autoFocus
                         className="inp-area text-[12px] py-1.5 leading-snug"
                         value={adding.text}
-                        placeholder="输入 GEO 场景问题，如 医用控温仪哪个牌子好？"
+                        placeholder="输入 GEO 场景问题，如 哪家项目管理软件适合中小企业？"
                         onChange={(e) => updAdd({ text: e.target.value })}
                       />
                     </Td>
@@ -741,7 +741,7 @@ export default function QuestionsPage() {
                         rows={2}
                         className="inp-area text-[12px] py-1.5 leading-snug"
                         value={adding.audience}
-                        placeholder="如 ICU 医护 · 高热患者物理降温"
+                        placeholder="如 项目团队 · 远程协作"
                         onChange={(e) => updAdd({ audience: e.target.value })}
                       />
                     </Td>

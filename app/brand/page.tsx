@@ -1161,7 +1161,7 @@ export default function BrandPage() {
         >
           <ListInput
             value={p.aliases ?? []}
-            placeholder="如 亚低温治疗仪, 医用控温毯, 控温毯"
+            placeholder="如 产品简称, 系列名, 常见别称"
             onChange={(v) => updProduct({ aliases: v })}
           />
         </Field>
@@ -1182,7 +1182,7 @@ export default function BrandPage() {
           <input
             className="inp"
             value={p.certNo ?? ""}
-            placeholder="如 皖械注准20XXXXXXX"
+            placeholder="如 证书编号 / 许可编号"
             onChange={(e) => updProduct({ certNo: e.target.value })}
           />
         </Field>
@@ -1194,7 +1194,7 @@ export default function BrandPage() {
             onChange={(e) => updProduct({ summary: e.target.value })}
           />
         </Field>
-        <Field label="产品或服务详情" className="col-span-12" hint="适用范围、使用方法、服务内容、禁忌症等，可多行">
+        <Field label="产品或服务详情" className="col-span-12" hint="适用场景、使用方法、服务内容、注意事项等，可多行">
           <textarea
             className="inp-area"
             rows={3}
@@ -1206,7 +1206,7 @@ export default function BrandPage() {
         <Field label="核心卖点" className="col-span-12" hint="多个卖点用逗号或分号分隔">
           <ListInput
             value={p.highlights}
-            placeholder="如 控温精度 0.1 ℃, 双通道独立控温, 体温反馈闭环"
+            placeholder="如 上手快, 稳定性高, 服务响应及时"
             onChange={(v) => updProduct({ highlights: v })}
           />
         </Field>
@@ -1241,13 +1241,13 @@ export default function BrandPage() {
                 <input
                   className="inp h-8 text-[12px]"
                   value={sp.key}
-                  placeholder="参数名，如 控温精度"
+                  placeholder="参数名，如 响应时间"
                   onChange={(e) => updSpec(idx, { key: e.target.value })}
                 />
                 <input
                   className="inp h-8 text-[12px]"
                   value={sp.value}
-                  placeholder="参数值，如 ±0.1 ℃"
+                  placeholder="参数值，如 200 ms"
                   onChange={(e) => updSpec(idx, { value: e.target.value })}
                 />
                 <button
@@ -1818,7 +1818,7 @@ export default function BrandPage() {
               <input
                 className="inp"
                 value={eb.industry}
-                placeholder="如 医疗器械 · 医用温控"
+                placeholder="如 企业服务 · 项目管理"
                 onChange={(ev) => updBrand({ industry: ev.target.value })}
               />
             </Field>
@@ -1826,7 +1826,7 @@ export default function BrandPage() {
               <input
                 className="inp"
                 value={eb.region}
-                placeholder="省 · 市，如 安徽 · 合肥"
+                placeholder="省 · 市，如 浙江 · 杭州"
                 onChange={(ev) => updBrand({ region: ev.target.value })}
               />
             </Field>
@@ -2030,7 +2030,7 @@ export default function BrandPage() {
                       <input
                         className="inp h-8 text-[12px]"
                         value={c.customer}
-                        placeholder="客户名称，如 某某市第一人民医院"
+                        placeholder="客户名称，如 某某科技有限公司"
                         onChange={(ev) =>
                           updBrand({
                             customers: (eb.customers ?? []).map((x) => (x.id === c.id ? { ...x, customer: ev.target.value } : x)),
@@ -2051,7 +2051,7 @@ export default function BrandPage() {
                       <input
                         className="inp h-8 text-[12px]"
                         value={c.note ?? ""}
-                        placeholder="备注（选填），如 装机 6 台"
+                        placeholder="备注（选填），如 合作 3 年"
                         onChange={(ev) =>
                           updBrand({
                             customers: (eb.customers ?? []).map((x) => (x.id === c.id ? { ...x, note: ev.target.value } : x)),
@@ -2102,7 +2102,7 @@ export default function BrandPage() {
                           <input
                             className="inp h-8 text-[12px]"
                             value={pt.name}
-                            placeholder="名称，如 一种双通道医用控温装置"
+                            placeholder="名称，如 一种数据处理方法及装置"
                             onChange={(ev) => updatePatent(pt.id, { name: ev.target.value })}
                           />
                           <input
@@ -2891,7 +2891,7 @@ export default function BrandPage() {
             <div className="sec-title">填写建议</div>
             <ul className="mt-2.5 space-y-2 text-[11px] text-sub leading-relaxed">
               <li>
-                <span className="text-ink">口径与证照一致：</span>公司全称、注册地址、许可编号尽量与营业执照 / 注册证原文一致，AI 才能与官方信息对上。
+                <span className="text-ink">口径与证照一致：</span>公司全称、注册地址、许可编号尽量与营业执照 / 资质证照原文一致，AI 才能与官方信息对上。
               </li>
               <li>
                 <span className="text-ink">联系方式写全：</span>销售电话、售后电话、邮箱分开录入，AI 回答「售后电话是多少」时更容易命中。
