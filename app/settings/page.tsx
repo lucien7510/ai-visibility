@@ -8,8 +8,6 @@ import { fmtCST } from "@/lib/view";
 import ApiTestPanel from "@/components/ApiTestPanel";
 import GatewaySection from "@/components/GatewaySection";
 
-const DEFAULT_ARK_BASE = "https://ark.cn-beijing.volces.com/api/plan/v3";
-
 export default function SettingsPage() {
   const { state, refresh, reset, busy } = useData();
   const [cleared, setCleared] = useState<string | null>(null);

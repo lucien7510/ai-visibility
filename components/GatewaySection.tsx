@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import PlatformLogo from "@/components/PlatformLogo";
 import { useData } from "@/components/DataProvider";
 import { Chip, SectionCard } from "@/components/ui";
-import { GATEWAYS, GATEWAY_MAP, type GatewayDef, type GatewayId, type GatewayPreset } from "@/lib/platforms";
+import {
+  ARK_BASE_PLAN,
+  ARK_BASE_STANDARD,
+  GATEWAYS,
+  GATEWAY_MAP,
+  type GatewayDef,
+  type GatewayId,
+} from "@/lib/platforms";
+import { checkGatewayBase, checkGatewayKey } from "@/lib/key-guard";
 import type { PlatformView } from "@/lib/view";
 
 interface DraftModel {
@@ -122,7 +130,7 @@ export default function GatewaySection({
         id: gw.primaryId,
         isPrimary: true,
         name: gw.name,
-        model: gw.presets[0]?.model ?? "",
+        model: "",
         search: true,
         enabled: false,
       });
@@ -188,23 +196,12 @@ export default function GatewaySection({
     });
   };
 
-  const applyPreset = (modelId: string) => {
-    if (!gw) return;
-    const pr = gw.presets.find((x) => x.model === modelId);
-    if (pr) {
-      setNewModel(pr.model);
-      setAddName(pr.name);
-      setAddSearch(pr.search);
-      setAddErr(null);
-    }
-  };
-
   const addModel = () => {
     if (!draft || !gw) return;
     const model = newModel.trim();
     const name = addName.trim();
     if (!model) {
-      setAddErr("请填写模型 ID（可从上方常用模型预设里选择）");
+      setAddErr("请填写模型 ID");
       return;
     }
     if (draft.models.some((m) => m.model.trim().toLowerCase() === model.toLowerCase())) {
@@ -277,6 +274,16 @@ export default function GatewaySection({
       setModalErr("Base URL 需以 http:// 或 https:// 开头");
       return;
     }
+    const keyCheck = checkGatewayKey(gw.id, draft.apiKey.trim(), base || gw.baseUrl);
+    if (keyCheck.blocked) {
+      setModalErr(keyCheck.error ?? "该 API Key 不可用于后端调用");
+      return;
+    }
+    const baseCheck = checkGatewayBase(gw.id, base);
+    if (baseCheck.blocked) {
+      setModalErr(baseCheck.error ?? "该 Base URL 不可用于后端调用");
+      return;
+    }
     setSaving(true);
     setModalErr(null);
     try {
@@ -314,10 +321,29 @@ export default function GatewaySection({
               .map((x: { name?: string; model?: string }) => `${x.name ?? ""}${x.model ? `（${x.model}）` : ""}`)
               .join("、")}`
           : "";
-      onFlash({
-        tone: "ok",
-        text: `已保存「${gw.name}」配置：${draft.models.length} 个模型，${enabledCount} 个启用${extra}`,
-      });
+      // 火山方舟：保存时自动识别 Key 类型并对齐 Base URL，这里把结果告知用户
+      let arkNote = "";
+      let keyInvalid = false;
+      if (gw.id === "ark") {
+        const adj = j.arkAdjusted as { to?: string; kind?: string } | null | undefined;
+        if (adj && adj.to) {
+          arkNote = `；已识别为${adj.kind === "plan" ? " Agent Plan 订阅 Key" : "普通方舟按量 Key"}，Base URL 已自动切换为 ${adj.to}`;
+        } else if (j.arkKeyCheck === "invalid") {
+          keyInvalid = true;
+        }
+      }
+      const extraNote = typeof j.keyWarning === "string" && j.keyWarning ? `；注意：${j.keyWarning}` : "";
+      onFlash(
+        keyInvalid
+          ? {
+              tone: "err",
+              text: `已保存「${gw.name}」配置，但未能识别该 Key（可能 Key 无效或网络不可达）；诊断若报 401 请核对 Key 后重新保存`,
+            }
+          : {
+              tone: "ok",
+              text: `已保存「${gw.name}」配置：${draft.models.length} 个模型，${enabledCount} 个启用${extra}${arkNote}${extraNote}`,
+            }
+      );
       setOpenId(null);
       setDraft(null);
     } catch (e) {
@@ -452,10 +478,10 @@ export default function GatewaySection({
                 </div>
                 <div className="text-[10px] text-sub mt-1.5 leading-relaxed">
                   {gw.id === "ark"
-                    ? "在火山引擎控制台创建。注意：Agent Plan 专属 Key 与普通方舟 Key 不通用，Key 与 Base URL 必须成对匹配；Key 需开通联网搜索能力。"
+                    ? "火山方舟支持两类 Key，填任意一种即可：普通方舟（按量付费）API Key 与 Agent Plan（订阅套餐）专属 Key 不能混用，但无需手动区分——保存时会自动识别 Key 类型并对齐接口地址（普通方舟 …/api/v3，Agent Plan …/api/plan/v3）。模型 ID 可自由填写任意已开通模型或接入点（ep-xxxx）。"
                     : gw.id === "bailian"
-                      ? "在阿里云百炼控制台创建（DashScope API Key）。当前联网适配 Qwen 系列；百炼上托管的第三方模型（DeepSeek / GLM / Kimi 等）联网支持度以平台为准，如需官方口径建议使用各自官方 API 通道。"
-                      : "在百度智能云千帆控制台创建。内置联网适配 ERNIE / 文心系列（web_search 参数，百度搜索）；第三方模型联网支持度以平台为准。"}
+                      ? "只支持阿里云百炼按量付费 API Key（sk- 开头）。编程订阅套餐（Coding Plan / Token Plan）的专属 Key（sk-sp- 开头）仅限编程工具交互式使用、官方禁止后端 / 自动化调用，不能填在这里。Key 与地域、Base URL 必须配套（北京 dashscope.aliyuncs.com / 新加坡 dashscope-intl.aliyuncs.com，各地域 Key 独立不通用；业务空间专属域名只接受该空间的 Key）。当前联网适配 Qwen 系列；百炼上托管的第三方模型（DeepSeek / GLM / Kimi 等）联网支持度以平台为准，如需官方口径建议使用各自官方 API 通道。"
+                      : "只支持百度千帆新版按量付费 API Key（通常以 bce-v3/ALTAK-… 开头，直接 Bearer 传递），配 https://qianfan.baidubce.com/v2；旧版 AK/SK 换取的 access_token 只适用于旧接口，不能用于 v2。Coding Plan 编程订阅套餐的专属 Key（sk-sp- 开头）与专属地址（…/v2/coding）仅限编程工具交互式使用、官方禁止后端 / 自动化调用，不能填在这里。内置联网适配 ERNIE / 文心系列（web_search 参数，百度搜索）；第三方模型联网支持度以平台为准。"}
                   {" "}Key 只读取项目根目录 .env / .env.local 与界面保存的值，不读取终端或系统环境变量；项目 .env 中已填写时优先使用 .env（此处不可改，请编辑 .env）。
                 </div>
               </div>
@@ -477,16 +503,20 @@ export default function GatewaySection({
                 />
                 {gw.id === "ark" ? (
                   <div className="text-[10px] text-sub mt-1.5 flex items-center gap-2 flex-wrap">
-                    <span>Agent Plan：<code>…/api/plan/v3</code>（默认）　普通方舟：<code>…/api/v3</code></span>
-                    <button type="button" onClick={() => setDraft({ ...draft, baseUrl: gw.baseUrl })} className="text-brand hover:underline">
-                      填 Agent Plan 地址
-                    </button>
+                    <span>普通方舟（默认）：<code>…/api/v3</code>　Agent Plan：<code>…/api/plan/v3</code></span>
                     <button
                       type="button"
-                      onClick={() => setDraft({ ...draft, baseUrl: "https://ark.cn-beijing.volces.com/api/v3" })}
+                      onClick={() => setDraft({ ...draft, baseUrl: ARK_BASE_STANDARD })}
                       className="text-brand hover:underline"
                     >
                       填普通方舟地址
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDraft({ ...draft, baseUrl: ARK_BASE_PLAN })}
+                      className="text-brand hover:underline"
+                    >
+                      填 Agent Plan 地址
                     </button>
                   </div>
                 ) : (
@@ -508,6 +538,11 @@ export default function GatewaySection({
                 )}
                 <div className="text-[10px] text-sub mt-1">
                   留空保存即恢复平台默认地址；保存后该平台下所有模型（含新增模型）共用此地址。
+                  {gw.id === "ark"
+                    ? " 使用官方地址保存时会按 Key 类型自动对齐（普通方舟 ↔ …/api/v3，Agent Plan ↔ …/api/plan/v3）；填写自定义代理地址时不会自动改写。"
+                    : gw.id === "bailian"
+                      ? " Key、地域与地址必须配套：北京地域用 dashscope.aliyuncs.com，新加坡用 dashscope-intl.aliyuncs.com，跨地域 401；订阅套餐专属地址（coding / token-plan 域名）仅限编程工具，禁止后端调用，保存时会被拒绝。"
+                      : " 请使用通用地址 https://qianfan.baidubce.com/v2；Coding Plan 专属地址（…/v2/coding）仅限编程工具，禁止后端调用，保存时会被拒绝。"}
                 </div>
               </div>
 
@@ -604,16 +639,12 @@ export default function GatewaySection({
                       />
                       <input
                         value={newModel}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setNewModel(v);
-                          const hit = gw.presets.find((x: GatewayPreset) => x.model === v.trim());
-                          if (hit) {
-                            setAddName(hit.name);
-                            setAddSearch(hit.search);
-                          }
-                        }}
-                        placeholder="模型 ID，如 qwen-max / ernie-5.1"
+                        onChange={(e) => setNewModel(e.target.value)}
+                        placeholder={
+                          gw.id === "ark"
+                            ? "模型 ID / 接入点，如 doubao-seed-2-1-pro-260915 或 ep-xxxx"
+                            : "模型 ID，如 qwen-max / ernie-5.1"
+                        }
                         className="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg border border-line bg-white text-[12px] font-num outline-none focus:border-brand"
                       />
                       <div className="flex items-center gap-1.5 text-[11px] text-sub shrink-0">
@@ -629,20 +660,8 @@ export default function GatewaySection({
                         + 添加模型
                       </button>
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap mt-2">
-                      <span className="text-[10.5px] text-sub shrink-0">常用模型预设：</span>
-                      {gw.presets.map((pr) => (
-                        <button
-                          key={pr.model}
-                          type="button"
-                          onClick={() => applyPreset(pr.model)}
-                          className="text-[10.5px] px-2 py-1 rounded-md border border-line bg-white text-[#475569] hover:border-brand hover:text-brand font-num"
-                          title={pr.model}
-                        >
-                          {pr.name}
-                        </button>
-                      ))}
-                      <span className="text-[10px] text-sub">点击预设自动填入模型 ID 与名称，也可直接手填任意模型 ID / 接入点</span>
+                    <div className="text-[10px] text-sub mt-2 leading-relaxed">
+                      模型 ID 直接按平台控制台 / 文档填写（火山方舟可填接入点 <code>ep-xxxx</code>），可自由填写任意模型；每个模型独立成一个采集通道。
                     </div>
                     {addErr ? <div className="text-[10.5px] text-rise mt-1.5">{addErr}</div> : null}
                   </div>

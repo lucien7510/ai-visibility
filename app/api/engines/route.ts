@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
-import { mutate } from "@/lib/db";
+import { detectArkKeyKind } from "@/lib/ark-detect";
+import { mutate, readDb } from "@/lib/db";
 import {
+  ARK_BASE_PLAN,
+  ARK_BASE_STANDARD,
+  arkEndpointKind,
   deriveShort,
   enableEngineWithExclusion,
   GATEWAY_MAP,
   gatewayOf,
   nextGatewayEngineId,
   normalizeModelId,
+  type ArkEndpointKind,
   type GatewayId,
 } from "@/lib/platforms";
-import { isGatewayConfigured, normalizeEngineEnabled } from "@/lib/platform-keys";
+import { engineKey, isGatewayConfigured, isGatewayKeyFromEnv, normalizeEngineEnabled } from "@/lib/platform-keys";
+import { checkGatewayBase, checkGatewayKey } from "@/lib/key-guard";
 import type { EngineConfig } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +39,24 @@ export async function POST(req: Request) {
   const action = String(body.action ?? "");
 
   try {
+    // 火山方舟：保存前先识别 Key 类型（普通方舟按量 / Agent Plan 订阅），用于自动对齐 Base URL。
+    // 仅当提交的地址是官方方舟地址时识别；自定义代理地址保持原样。识别失败（Key 无效或网络异常）不阻止保存。
+    let arkDetectTried = false;
+    let arkDetected: ArkEndpointKind | null = null;
+    if (action === "gateway-save" && String(body.gateway ?? "") === "ark") {
+      const cur = await readDb();
+      const submittedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      const keyNow = submittedKey || engineKey(cur, "ark-doubao") || cur.settings.arkApiKey || "";
+      const rawBasePre =
+        typeof body.baseUrl === "string" ? body.baseUrl.trim().replace(/\/+$/, "") : null;
+      const baseNow =
+        rawBasePre !== null ? rawBasePre || ARK_BASE_STANDARD : cur.settings.arkBaseUrl || ARK_BASE_STANDARD;
+      if (keyNow && arkEndpointKind(baseNow)) {
+        arkDetectTried = true;
+        arkDetected = await detectArkKeyKind(keyNow);
+      }
+    }
+
     const res = await mutate((d) => {
       if (action !== "gateway-save") throw new Error("未知操作");
 
@@ -42,18 +66,48 @@ export async function POST(req: Request) {
 
       // 1) API Key / Base URL
       const key = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
-      if (key) {
-        if (gw.id === "ark") d.settings.arkApiKey = key;
-        else d.settings.platformKeys = { ...(d.settings.platformKeys ?? {}), [gw.credentialId]: key };
-      }
       // Base URL：三个平台均可修改，留空恢复平台默认。
       // 方舟存 settings.arkBaseUrl；百炼 / 千帆统一写入该平台下各引擎的 baseUrl（主引擎与新增模型共用）
       const rawBase = typeof body.baseUrl === "string" ? body.baseUrl.trim().replace(/\/+$/, "") : null;
       if (rawBase && !/^https?:\/\//i.test(rawBase)) {
         throw new Error("Base URL 需以 http:// 或 https:// 开头");
       }
+
+      // 百炼 / 千帆：拒绝编程订阅套餐专属地址与专属 Key（官方禁止用于后端 / 自动化调用）；疑似旧版 Key 只提醒不阻止
+      const baseCheck = checkGatewayBase(gw.id, rawBase || "");
+      if (baseCheck.blocked) throw new Error(baseCheck.error);
+      // 本次保存后实际生效的 Key：项目 .env 优先；否则本次提交的新 Key 优先于旧 Key
+      const envKeyNow = isGatewayKeyFromEnv(gw.id) ? engineKey(d, gw.primaryId) : "";
+      const effectiveKeyNow = envKeyNow || key || engineKey(d, gw.primaryId) || "";
+      for (const k of Array.from(new Set([key, effectiveKeyNow].filter(Boolean)))) {
+        const kc = checkGatewayKey(gw.id, k, rawBase || gw.baseUrl);
+        if (kc.blocked) throw new Error(kc.error);
+      }
+      const keyWarning = checkGatewayKey(gw.id, effectiveKeyNow, rawBase || gw.baseUrl).warning ?? null;
+
+      if (key) {
+        if (gw.id === "ark") d.settings.arkApiKey = key;
+        else d.settings.platformKeys = { ...(d.settings.platformKeys ?? {}), [gw.credentialId]: key };
+      }
       const platformBaseUrl = gw.id === "ark" ? undefined : rawBase || gw.baseUrl;
       if (gw.id === "ark" && rawBase !== null) d.settings.arkBaseUrl = rawBase || undefined;
+
+      // 方舟：按识别出的 Key 类型自动对齐官方地址（当前是另一官方地址时切换；自定义代理地址不动）
+      let arkAdjusted: { from: string; to: string; kind: ArkEndpointKind } | null = null;
+      let arkKeyCheck: "ok" | "invalid" | "skipped" = "skipped";
+      if (gw.id === "ark" && arkDetectTried) {
+        if (!arkDetected) {
+          arkKeyCheck = "invalid";
+        } else {
+          arkKeyCheck = "ok";
+          const curBase = (d.settings.arkBaseUrl || ARK_BASE_STANDARD).replace(/\/+$/, "");
+          const wantBase = arkDetected === "plan" ? ARK_BASE_PLAN : ARK_BASE_STANDARD;
+          if (arkEndpointKind(curBase) && curBase !== wantBase) {
+            arkAdjusted = { from: curBase, to: wantBase, kind: arkDetected };
+            d.settings.arkBaseUrl = wantBase;
+          }
+        }
+      }
 
       // 2) 删除本平台下的非默认模型
       const removed = new Set(
@@ -146,6 +200,9 @@ export async function POST(req: Request) {
         configured,
         disabled,
         autoEnabled,
+        arkAdjusted,
+        arkKeyCheck,
+        keyWarning,
         models: gatewayEngines().map((e) => ({ id: e.id, name: e.name, model: e.model, enabled: e.enabled !== false })),
       };
     });

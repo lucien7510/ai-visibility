@@ -94,9 +94,27 @@ export function adviceFor(category: FailureCategory, message: string): string {
       }
       return "平台额度 / 预算已用尽：请到对应平台控制台充值或购买额度，或更换有余额的 API Key 后重新发起诊断。";
     case "auth":
-      return "鉴权失败：核对 API Key 是否有效、是否与当前 Base URL / 协议匹配（Agent Plan Key 与普通方舟 Key 不通用；部分平台 Key 有有效期），必要时在下方重新粘贴保存。";
+      if (/sk-sp-|coding\s*plan|coding_plan|token\s*plan/.test(msg)) {
+        return "这是编程订阅套餐的专属 API Key / 地址（sk-sp- 开头，仅限编程工具交互式使用，官方禁止用于后端 / 自动化调用）：请改用按量付费 API Key —— 阿里云百炼用 sk- 开头的按量付费 Key 配 dashscope.aliyuncs.com（新加坡为 dashscope-intl.aliyuncs.com）；百度千帆用 bce-v3/ALTAK-… 开头的新版 Key 配 https://qianfan.baidubce.com/v2。";
+      }
+      if (/qianfan|千帆|ernie|文心|bce-v3|access_token/.test(msg)) {
+        return "百度千帆鉴权失败：请确认 ① 使用千帆新版 API Key（通常以 bce-v3/ALTAK-… 开头，直接 Bearer 传递）；旧版 AK/SK 换取的 access_token 只适用于旧接口，不能用于 v2；② 未误填 Coding Plan 专属 Key；③ Base URL 为 https://qianfan.baidubce.com/v2。";
+      }
+      if (/bailian|dashscope|qwen|百炼|通义/.test(msg)) {
+        return "阿里云百炼鉴权失败：请确认 ① 使用按量付费 API Key（sk- 开头，不是 sk-sp- 订阅套餐 Key）；② Key 与 Base URL 地域配套（北京 dashscope.aliyuncs.com / 新加坡 dashscope-intl.aliyuncs.com，各地域 Key 独立不通用）；③ 业务空间专属域名只接受该空间的 Key。";
+      }
+      return "鉴权失败：核对 API Key 是否有效、是否与当前 Base URL / 协议匹配（Agent Plan Key 与普通方舟 Key 不通用；百炼 / 千帆的编程订阅套餐 Key 不可用于后端调用；部分平台 Key 有有效期），必要时在下方重新粘贴保存。";
     case "model":
-      return "模型或请求参数错误：核对模型名 / 接入点 ID 是否拼写正确、是否与当前 Key 类型匹配（如 ep-xxxx 或 doubao-…），或恢复该平台默认模型名后重试。";
+      if (/modelnotopen|not activated|未开通/.test(msg)) {
+        return "模型未开通：普通方舟请到火山方舟控制台「开通管理」开通该模型，或改填接入点 ID（ep-xxxx）；Agent Plan 订阅请改用套餐内支持的模型。";
+      }
+      if (/qianfan|千帆|ernie|文心/.test(msg)) {
+        return "百度千帆模型或参数错误：核对模型名（如 ernie-5.1 等，以千帆控制台当前可用的模型为准），并确认 Base URL 为通用地址 https://qianfan.baidubce.com/v2（Coding Plan 专属地址 …/v2/coding 不可用于本项目）。";
+      }
+      if (/bailian|dashscope|qwen|百炼|通义/.test(msg)) {
+        return "阿里云百炼模型或参数错误：核对模型名（如 qwen-plus / qwen-max，以百炼控制台当前可用的模型为准）以及该地域是否提供该模型，并确认 Base URL 为该地域的按量付费兼容模式地址。";
+      }
+      return "模型或请求参数错误：核对模型名 / 接入点 ID 是否拼写正确、是否与当前 Key 类型匹配（如 ep-xxxx 或 doubao-…），或按平台控制台当前可用的模型名重新填写后重试。";
     case "endpoint":
       return "接口地址 / 网络不可达：检查 Base URL（Agent Plan 用 …/api/plan/v3，普通方舟用 …/api/v3）、服务器网络 / 代理、DNS 与证书是否正常。";
     case "config":

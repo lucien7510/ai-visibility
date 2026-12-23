@@ -1,13 +1,15 @@
 import { domainOf } from "../analyze";
+import { ARK_BASE_PLAN, ARK_BASE_STANDARD, arkEndpointKind } from "../platforms";
 import type { Citation } from "../types";
 
 /**
- * 火山方舟有两种 API Key，接口地址不同：
- * - Agent Plan 专属 Key：https://ark.cn-beijing.volces.com/api/plan/v3
- * - 普通方舟 API Key：https://ark.cn-beijing.volces.com/api/v3
+ * 火山方舟有两类 API Key，接口地址不同：
+ * - 普通方舟（按量付费）API Key：https://ark.cn-beijing.volces.com/api/v3（默认）
+ * - Agent Plan（订阅套餐）专属 Key：https://ark.cn-beijing.volces.com/api/plan/v3
  * 混用会返回 401 "The API key or AK/SK in the request is missing or invalid."
+ * 调用时若官方地址返回 401，会自动改用另一个官方地址重试一次，用户填哪类 Key 都能直接用。
  */
-export const DEFAULT_ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/plan/v3";
+export const DEFAULT_ARK_BASE_URL = ARK_BASE_STANDARD;
 
 export function normalizeBaseUrl(url?: string): string {
   const u = (url || "").trim().replace(/\/+$/, "");
@@ -88,6 +90,49 @@ export function extractText(payload: any): string {
   return parts.join("\n").trim();
 }
 
+interface ArkHttpResult {
+  ok: boolean;
+  status: number;
+  rawText: string;
+  payload: any;
+}
+
+async function postResponses(
+  base: string,
+  apiKey: string,
+  body: Record<string, unknown>,
+  signal: AbortSignal
+): Promise<ArkHttpResult> {
+  const res = await fetch(`${base}/responses`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const rawText = await res.text();
+  let payload: any = null;
+  try {
+    payload = JSON.parse(rawText);
+  } catch {
+    payload = null;
+  }
+  return { ok: res.ok, status: res.status, rawText, payload };
+}
+
+/** 方舟非 2xx 报错提示：401 / 模型未开通等给出可执行说明 */
+function arkErrorHint(status: number, msg: string): string {
+  if (status === 401) {
+    return `（火山方舟有两类 Key，需与接口地址配对：普通方舟按量 API Key → ${ARK_BASE_STANDARD}；Agent Plan 订阅专属 Key → ${ARK_BASE_PLAN}。系统已自动尝试两个官方地址，仍失败请确认 Key 有效、未失效，或在「系统设置 → 火山方舟」重新粘贴保存）`;
+  }
+  if (/ModelNotOpen|InvalidEndpointOrModel|UnsupportedModel|not activated|not support/i.test(msg)) {
+    return "（模型未开通或不可用：普通方舟请到火山方舟控制台「开通管理」开通对应模型，或改填接入点 ID（ep-xxxx）；Agent Plan 订阅请改用套餐内支持的模型）";
+  }
+  return "";
+}
+
 export async function askArk(opts: ArkAskOptions): Promise<ArkResult> {
   const { apiKey, model, question, search, temperature, timeoutMs = 180000 } = opts;
   const base = normalizeBaseUrl(opts.baseUrl);
@@ -111,37 +156,29 @@ export async function askArk(opts: ArkAskOptions): Promise<ArkResult> {
     };
     if (search) body.tools = [{ type: "web_search" }];
 
-    const res = await fetch(`${base}/responses`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
-    });
+    let result = await postResponses(base, apiKey, body, ctrl.signal);
 
-    const rawText = await res.text();
-    let payload: any = null;
-    try {
-      payload = JSON.parse(rawText);
-    } catch {
-      payload = null;
+    // 官方地址 401 时，自动改用另一类 Key 对应的官方地址重试一次（自定义代理地址不猜测）
+    const kind = arkEndpointKind(base);
+    if (!result.ok && result.status === 401 && kind) {
+      const alt = kind === "plan" ? ARK_BASE_STANDARD : ARK_BASE_PLAN;
+      const retry = await postResponses(alt, apiKey, body, ctrl.signal);
+      // 另一地址只要不是 401（成功 / 模型未开通 / 额度不足等），说明它才是与该 Key 匹配的接口，采用它的结果
+      if (retry.ok || retry.status !== 401) {
+        console.warn(`[ark] Key 类型与 Base URL 不匹配，已自动由 ${base} 切换到 ${alt}`);
+        result = retry;
+      }
     }
 
-    if (!res.ok) {
+    if (!result.ok) {
       const msg =
-        payload?.error?.message ??
-        payload?.message ??
-        `HTTP ${res.status} ${rawText.slice(0, 200)}`;
-      const status = res.status;
-      const hint =
-        status === 401
-          ? "（Agent Plan 专属 Key 请用 Base URL https://ark.cn-beijing.volces.com/api/plan/v3；普通方舟 Key 用 https://ark.cn-beijing.volces.com/api/v3，两者不能混用）"
-          : "";
-      throw new Error(`火山方舟返回错误（HTTP ${status}）：${msg}${hint}`);
+        result.payload?.error?.message ??
+        result.payload?.message ??
+        `HTTP ${result.status} ${result.rawText.slice(0, 200)}`;
+      throw new Error(`火山方舟返回错误（HTTP ${result.status}）：${msg}${arkErrorHint(result.status, msg)}`);
     }
 
+    const payload = result.payload;
     const text = extractText(payload);
     if (!text) {
       throw new Error("模型返回为空（可能是 max_output_tokens 不足或触发内容审核）");

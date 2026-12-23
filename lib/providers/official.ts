@@ -1,4 +1,5 @@
 import { domainOf } from "../analyze";
+import { gatewayErrorHint } from "../key-guard";
 import type { Citation } from "../types";
 import { extractCitations, type ArkResult } from "./ark";
 
@@ -238,9 +239,23 @@ export async function askQianfan(opts: OfficialAskOptions): Promise<ArkResult> {
     opts.signal
   );
 
-  if (!res.ok) throw new Error(apiErrorText("百度千帆", res, payload, rawText));
+  if (!res.ok) {
+    const baseMsg = apiErrorText("百度千帆", res, payload, rawText);
+    const hint = gatewayErrorHint(
+      "qianfan",
+      opts.apiKey,
+      res.status,
+      `${payload?.error?.code ?? payload?.code ?? payload?.error_code ?? ""} ${baseMsg}`
+    );
+    const sep = hint && !/[。.!！?？]$/.test(baseMsg) ? "。" : "";
+    throw new Error(hint ? `${baseMsg}${sep}${hint}` : baseMsg);
+  }
   if (payload?.error) {
-    throw new Error(`百度千帆接口返回错误：${payload.error?.message ?? payload.error?.code ?? "未知错误"}`);
+    const errMsg = `${payload?.error?.code ?? ""} ${payload.error?.message ?? payload.error?.code ?? "未知错误"}`;
+    const hint = gatewayErrorHint("qianfan", opts.apiKey, null, errMsg);
+    const detail = payload.error?.message ?? payload.error?.code ?? "未知错误";
+    const sep = hint && !/[。.!！?？]$/.test(String(detail)) ? "。" : "";
+    throw new Error(`百度千帆接口返回错误：${detail}${sep}${hint}`);
   }
 
   const choice = payload?.choices?.[0];

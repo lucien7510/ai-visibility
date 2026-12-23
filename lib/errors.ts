@@ -5,7 +5,7 @@ export interface FatalErrorMatch {
   label: string;
 }
 
-const cleanMsg = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 300);
+const cleanMsg = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 600);
 
 /** 去掉「模型名 接口返回 xxx：」等前缀便于归类（只用于匹配，不改展示文案） */
 function compact(message: string): string {

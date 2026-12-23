@@ -234,12 +234,6 @@ export const PLATFORM_MAP: Record<string, PlatformDef> = Object.fromEntries(PLAT
 
 export type GatewayId = "ark" | "bailian" | "qianfan";
 
-export interface GatewayPreset {
-  model: string;
-  name: string;
-  search: boolean;
-}
-
 export interface GatewayDef {
   id: GatewayId;
   /** 卡片名称 */
@@ -258,31 +252,47 @@ export interface GatewayDef {
   searchMode: SearchMode;
   /** 联网搜索底座说明 */
   searchNote: string;
-  presets: GatewayPreset[];
+}
+
+/* ------------------------------------------------------------------ *
+ * 火山方舟接口地址
+ * 火山方舟有两类 API Key，对应两个接口地址，不能混用：
+ * - 普通方舟（按量付费）API Key：https://ark.cn-beijing.volces.com/api/v3（默认）
+ * - Agent Plan（订阅套餐）专属 Key：https://ark.cn-beijing.volces.com/api/plan/v3
+ * 保存配置时自动识别 Key 类型并对齐地址；模型 ID / 接入点（ep-xxxx）由用户自由填写，不提供预设。
+ * ------------------------------------------------------------------ */
+
+export const ARK_BASE_STANDARD = "https://ark.cn-beijing.volces.com/api/v3";
+export const ARK_BASE_PLAN = "https://ark.cn-beijing.volces.com/api/plan/v3";
+
+export type ArkEndpointKind = "standard" | "plan";
+
+/** 判断 URL 是否为官方火山方舟接口地址，并返回类型；自定义代理地址返回 null */
+export function arkEndpointKind(url?: string): ArkEndpointKind | null {
+  const u = (url || "").trim().replace(/\/+$/, "").toLowerCase();
+  if (u === ARK_BASE_STANDARD) return "standard";
+  if (u === ARK_BASE_PLAN) return "plan";
+  return null;
 }
 
 export const GATEWAYS: GatewayDef[] = [
   {
     id: "ark",
     name: "火山方舟",
-    desc: "豆包系列及方舟托管模型，同一把 ARK_API_KEY 可挂多个模型",
+    desc: "豆包系列及方舟托管模型；普通方舟按量 Key 与 Agent Plan 订阅 Key 均可填，保存时自动识别对齐地址",
     logoVendor: "doubao",
     primaryId: "ark-doubao",
     credentialId: "ark",
     envKey: "ARK_API_KEY",
-    baseUrl: "https://ark.cn-beijing.volces.com/api/plan/v3",
+    baseUrl: ARK_BASE_STANDARD,
     protocol: "Responses API + web_search",
     searchMode: "web_search",
     searchNote: "联网搜索走方舟 web_search 工具（豆包搜索）",
-    presets: [
-      { model: "doubao-seed-2-1-pro-260915", name: "豆包 Pro", search: true },
-      { model: "doubao-seed-2-1-lite", name: "豆包 Lite", search: true },
-    ],
   },
   {
     id: "bailian",
     name: "阿里云百炼",
-    desc: "通义千问 Qwen 系列，同一把 DashScope Key 可挂多个模型",
+    desc: "通义千问 Qwen 系列，需按量付费 API Key（sk- 开头）；编程订阅套餐 Key（sk-sp-）不可用于后端调用",
     logoVendor: "qwen",
     primaryId: "qwen",
     credentialId: "qwen",
@@ -291,16 +301,11 @@ export const GATEWAYS: GatewayDef[] = [
     protocol: "DashScope 原生接口 + enable_search（夸克搜索）",
     searchMode: "enable_search",
     searchNote: "联网搜索走百炼 enable_search（夸克搜索），当前适配 Qwen 系列",
-    presets: [
-      { model: "qwen-plus", name: "通义千问 Plus", search: true },
-      { model: "qwen-max", name: "通义千问 Max", search: true },
-      { model: "qwen-turbo", name: "通义千问 Turbo", search: true },
-    ],
   },
   {
     id: "qianfan",
     name: "百度千帆",
-    desc: "文心 / ERNIE 系列，同一把千帆 Key 可挂多个模型",
+    desc: "文心 / ERNIE 系列，需新版 API Key（bce-v3/… 开头）；Coding Plan 订阅 Key 不可用于后端调用",
     logoVendor: "wenxin",
     primaryId: "wenxin",
     credentialId: "wenxin",
@@ -309,10 +314,6 @@ export const GATEWAYS: GatewayDef[] = [
     protocol: "千帆 v2 Chat Completions + web_search（百度搜索）",
     searchMode: "qianfan_param",
     searchNote: "联网搜索走千帆 web_search 参数（百度搜索），第三方模型支持度以平台为准",
-    presets: [
-      { model: "ernie-5.1", name: "文心 5.1", search: true },
-      { model: "ernie-4.5-turbo-128k", name: "文心 4.5 Turbo", search: true },
-    ],
   },
 ];
 

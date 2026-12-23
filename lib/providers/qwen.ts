@@ -1,4 +1,5 @@
 import { domainOf } from "../analyze";
+import { gatewayErrorHint } from "../key-guard";
 import type { Citation } from "../types";
 import type { ArkResult } from "./ark";
 
@@ -157,7 +158,9 @@ export async function askQwen(opts: QwenAskOptions): Promise<ArkResult> {
     } | null;
     if (!res.ok) {
       const msg = obj?.error?.message || obj?.message || obj?.code || rawText.slice(0, 200) || res.statusText;
-      throw new Error(`${model} 接口返回 ${res.status}：${msg}`);
+      const hint = gatewayErrorHint("bailian", apiKey, res.status, `${obj?.code ?? ""} ${msg}`);
+      const sep = hint && !/[。.!！?？]$/.test(msg) ? "。" : "";
+      throw new Error(`${model} 接口返回 ${res.status}：${msg}${sep}${hint}`);
     }
 
     const text = contentText(obj?.output?.choices?.[0]?.message?.content);

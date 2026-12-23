@@ -1451,7 +1451,10 @@ export function buildState(dbRaw: DB, requestedRunId?: string | null): StateView
       vendor: vendorOf(eng),
       gateway: gatewayOf(eng),
       model,
-      baseUrl: eng.baseUrl || def?.baseUrl || gatewayBaseUrl(eng) || normalizeBaseUrl(db.settings.arkBaseUrl),
+      baseUrl:
+        eng.baseUrl ||
+        def?.baseUrl ||
+        (eng.provider === "ark" ? normalizeBaseUrl(db.settings.arkBaseUrl) : gatewayBaseUrl(eng) || ""),
       search: eng.search,
       configured,
       keySource: engineKeySource(db, eng),

@@ -76,6 +76,12 @@ npm run up
 
 > 平台 Key 只从项目根目录 `.env` / `.env.local` 与界面保存的值读取，**不读取终端或系统环境变量**（避免本机 `~/.zshrc` 里其他项目遗留的同名 Key 被误判为已配置）。项目 `.env` 优先于界面里填的值：此时界面上会标注「来自 .env」，修改 `.env` 后自动生效，无需重启。Key 请勿提交到版本库。
 > 各平台的模型名 / 接入点 ID 可在「系统设置」里逐行修改（例如 OpenAI 侧代理或新模型发布后直接改模型名即可，无需改代码）。
+>
+> **火山方舟两类 Key 都支持**：普通方舟（按量付费）API Key 用 `https://ark.cn-beijing.volces.com/api/v3`（默认），Agent Plan（订阅套餐）专属 Key 用 `https://ark.cn-beijing.volces.com/api/plan/v3`，两者不能混用。界面保存配置时会自动识别 Key 类型并对齐 Base URL；用 `.env` 填写 `ARK_API_KEY` 时，调用若遇到 401 也会自动改用另一个官方地址重试一次。模型 ID 可自由填写任意已开通模型或接入点（`ep-xxxx`）；普通方舟 Key 需先在方舟控制台「开通管理」开通对应模型。
+>
+> **阿里云百炼 / 百度千帆只支持按量付费 Key**（编程订阅套餐官方禁止用于后端 / 自动化调用）：
+> - **阿里云百炼**：填 `sk-` 开头的按量付费 DashScope API Key，Key 与地域、Base URL 必须配套（北京 `https://dashscope.aliyuncs.com/compatible-mode/v1`，新加坡 `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`，各地域 Key 独立不通用；业务空间专属域名只接受该空间的 Key）。Coding Plan / Token Plan 的专属 Key（`sk-sp-` 开头）与专属地址（`coding.` / `token-plan.` 域名）仅限编程工具交互式使用，保存时会被拒绝，401 时也会给出对应提示。
+> - **百度千帆**：填千帆新版 API Key（通常以 `bce-v3/ALTAK-…` 开头，直接 Bearer 传递）配 `https://qianfan.baidubce.com/v2`；旧版 AK/SK 换取的 `access_token` 只适用于旧接口，不能用于 v2。Coding Plan 的专属 Key（`sk-sp-` 开头）与专属地址 `…/v2/coding` 仅限编程工具交互式使用，保存时会被拒绝；疑似旧版 Key 保存时会提醒。
 
 ## 数据与备份
 
