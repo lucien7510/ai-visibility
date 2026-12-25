@@ -16,6 +16,7 @@ import {
 } from "@/lib/platforms";
 import { engineKey, isGatewayConfigured, isGatewayKeyFromEnv, normalizeEngineEnabled } from "@/lib/platform-keys";
 import { checkGatewayBase, checkGatewayKey } from "@/lib/key-guard";
+import { guardRequest } from "@/lib/api-guard";
 import type { EngineConfig } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,8 @@ interface GatewayModelInput {
  * - removed：本次删除的已有模型 id（默认主模型不可删除）
  */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   const body = await req.json().catch(() => ({}));
   const action = String(body.action ?? "");
 

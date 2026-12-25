@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pruneResolvedCandidates } from "@/lib/candidates";
 import { cleanNote, nextCompetitorId, withDerivedAliases } from "@/lib/competitors";
 import { mutate } from "@/lib/db";
+import { guardRequest } from "@/lib/api-guard";
 import type { CompetitorSeed } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -15,6 +16,8 @@ const clean = (s: unknown) => String(s ?? "").trim().replace(/\s+/g, " ");
  * - action=ignore：忽略该疑似竞品（移出候选池并加入已忽略列表，后续自动识别/诊断不再提醒）
  */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   let body: Record<string, unknown>;
   try {
     body = await req.json();

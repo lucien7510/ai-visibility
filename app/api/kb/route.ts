@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { mutate } from "@/lib/db";
 import { brandErrors, normalizeBrand, normalizeContacts, normalizeProducts } from "@/lib/kb";
+import { guardRequest } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
 
 /** 在线保存品牌知识库：可整体提交，也可只提交某一部分（brand / contacts / products） */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ ok: false, error: "无效的请求体" }, { status: 400 });

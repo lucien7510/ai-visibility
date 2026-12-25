@@ -1,9 +1,12 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { mutate, readDb } from "@/lib/db";
+import { guardRequest } from "@/lib/api-guard";
 
 /** 为一条快照生成（或复用）公开分享 token；返回 /s/<token> 路径 */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   let snapshotId = "";
   try {
     const body = await req.json();

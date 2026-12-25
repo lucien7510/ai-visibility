@@ -7,6 +7,7 @@ import { useData } from "@/components/DataProvider";
 import { Card, Chip, PageHeader, SectionCard } from "@/components/ui";
 import PlatformLogo from "@/components/PlatformLogo";
 import { extOf } from "@/lib/upload-limits";
+import { ARTICLE_LIMITS } from "@/lib/article-limits";
 
 const DEFAULT_PROMPT = "请严格根据品牌知识库生成，禁止幻觉。生成文字中的配图只能从知识库中获取，或使用知识库图片按要求生成。";
 /** 本地记住上次选择的模型，下次打开默认沿用 */
@@ -413,10 +414,16 @@ export default function ArticlesPage() {
           <SectionCard title="生成要求" sub="系统提示词约束 AI 输出边界；补充要求说明本次写作主题与侧重">
             <div className="p-5 space-y-4">
               <div>
-                <label className="inp-lbl">主题 / 补充要求（可选）</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="inp-lbl !mb-0">主题 / 补充要求（可选）</label>
+                  <span className={`text-[11px] ${topic.length > ARTICLE_LIMITS.topicChars ? "text-red-600" : "text-sub"}`}>
+                    {topic.length}/{ARTICLE_LIMITS.topicChars}
+                  </span>
+                </div>
                 <textarea
                   className="inp-area h-[150px] resize-none overflow-y-auto"
                   value={topic}
+                  maxLength={ARTICLE_LIMITS.topicChars}
                   onChange={(e) => setTopic(e.target.value)}
                   placeholder="如：面向企业采购负责人，突出性价比与售后响应"
                 />
@@ -732,9 +739,16 @@ export default function ArticlesPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto scroll-thin px-5 py-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[11px] text-sub">系统提示词</span>
+                <span className={`text-[11px] ${promptDraft.length > ARTICLE_LIMITS.systemPromptChars ? "text-red-600" : "text-sub"}`}>
+                  {promptDraft.length}/{ARTICLE_LIMITS.systemPromptChars}
+                </span>
+              </div>
               <textarea
                 className="inp-area h-[220px] resize-none overflow-y-auto"
                 value={promptDraft}
+                maxLength={ARTICLE_LIMITS.systemPromptChars}
                 onChange={(e) => setPromptDraft(e.target.value)}
                 placeholder={DEFAULT_PROMPT}
                 autoFocus

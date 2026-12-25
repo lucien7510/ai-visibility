@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mutate, readDb } from "@/lib/db";
 import { resolveSourceOwnership } from "@/lib/sources";
+import { guardRequest } from "@/lib/api-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
  * - 兼容旧参数 body.nonSelf: true/false（等价于 manualSelf = !nonSelf）
  */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   let body: Record<string, unknown>;
   try {
     body = await req.json();

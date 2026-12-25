@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
 import { UPLOAD_LIMITS, extOf, fmtBytes } from "@/lib/upload-limits";
+import { guardRequest } from "@/lib/api-guard";
 import type { UploadKind } from "@/lib/upload-limits";
 
 export const runtime = "nodejs";
@@ -11,6 +12,9 @@ const DIR = path.join(process.cwd(), ".data", "uploads");
 
 /** 上传产品图片 / 产品彩页，校验格式与大小后保存到 .data/uploads */
 export async function POST(req: Request) {
+  // 上传为 multipart 表单：不要求 JSON，只做同源校验与体积上限（视频最大 200MB，留出表单开销）
+  const bad = guardRequest(req, { requireJson: false, maxBodyBytes: 220 * 1024 * 1024 });
+  if (bad) return bad;
   try {
     const form = await req.formData();
     const file = form.get("file");

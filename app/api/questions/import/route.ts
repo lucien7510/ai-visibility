@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mutate } from "@/lib/db";
 import { QuestionLockedError, applyQuestionImport } from "@/lib/questions-io";
+import { guardRequest } from "@/lib/api-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,9 @@ const MAX_SIZE = 8 * 1024 * 1024;
 
 /** 导入填好的题库模板：整体覆盖问题集基线（题干相同的已有题保留原身份与历史采集） */
 export async function POST(req: Request) {
+  // 上传为 multipart 表单：不要求 JSON，只做同源校验与体积上限（文件上限 8MB，留出表单开销）
+  const bad = guardRequest(req, { requireJson: false, maxBodyBytes: 16 * 1024 * 1024 });
+  if (bad) return bad;
   try {
     const form = await req.formData();
     const file = form.get("file");

@@ -3,6 +3,7 @@ import { mutate } from "@/lib/db";
 import { enableEngineWithExclusion, enginesConflict } from "@/lib/platforms";
 import { isEngineConfigured, normalizeEngineEnabled } from "@/lib/platform-keys";
 import type { DB, EngineConfig } from "@/lib/types";
+import { guardRequest } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ interface DisabledItem {
 }
 
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   const body = await req.json().catch(() => ({}));
   const result = await mutate((d) => {
     const disabled: DisabledItem[] = [];

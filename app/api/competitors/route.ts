@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mutate, readDb } from "@/lib/db";
 import { cleanNote, nextCompetitorId, withDerivedAliases } from "@/lib/competitors";
 import type { CompetitorSeed } from "@/lib/types";
+import { guardRequest } from "@/lib/api-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export async function GET() {
  * - 带 id：修改名称 / 备注 / 所属产品；保留原有来源标记（手动添加 / 诊断发现）
  */
 export async function POST(req: Request) {
+  const bad = guardRequest(req);
+  if (bad) return bad;
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -123,6 +126,8 @@ export async function POST(req: Request) {
 
 /** 移除竞品（对标竞品或诊断发现的其他竞品均可移除） */
 export async function DELETE(req: Request) {
+  const bad = guardRequest(req, { requireJson: false });
+  if (bad) return bad;
   const url = new URL(req.url);
   const id = clean(url.searchParams.get("id"));
   if (!id) return NextResponse.json({ ok: false, error: "缺少竞品 id" }, { status: 400 });

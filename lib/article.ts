@@ -1,6 +1,7 @@
 import { deriveFacts } from "./kb";
 import { engineKey } from "./platform-keys";
 import { callEngineModel } from "./model-call";
+import { ARTICLE_LIMITS } from "./article-limits";
 import type { DB, EngineConfig, QuestionSeed } from "./types";
 
 /** 默认系统提示词：用户可在生成界面修改 */
@@ -163,6 +164,12 @@ export async function generateArticle(db: DB, input: ArticleGenerateInput): Prom
   if (!key) return { ok: false, error: "所选引擎未配置 API Key" };
 
   const question = buildArticlePrompt(db, input);
+  if (question.length > ARTICLE_LIMITS.promptTotalChars) {
+    return {
+      ok: false,
+      error: `提示词总长度超出上限（当前 ${question.length} 字符，上限 ${ARTICLE_LIMITS.promptTotalChars} 字符）：请精简知识库内容或缩短系统提示词`,
+    };
+  }
   try {
     const r = await callEngineModel(engine, key, question, {
       search: false,
